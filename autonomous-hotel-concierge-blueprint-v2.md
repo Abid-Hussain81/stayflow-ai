@@ -2,11 +2,11 @@
 
 ## 1. Project Overview & System Goals
 This project is a production-grade **Boutique Hotel Direct-Booking Platform** (**The Pinecrest Boutique Hotel**) featuring two unified booking entry points backed by a single deterministic domain layer:
-1. **Classic Search & Checkout Flow:** Standard date/guest search bar, room listing grid, room detail view, 30-minute hold creation, and Stripe Checkout.
-2. **Multimodal AI Concierge Widget (Text + Voice):** Conversational assistant powered by the Vercel AI SDK that transcribes voice input, extracts structured JSON filters for SQL availability queries, performs vector search (`pgvector`) on unstructured hotel policies, places 30-minute room holds, and renders interactive Generative UI cards.
+1. **Classic Search & Checkout Flow:** Standard date/guest search bar, room listing grid, room detail view, 15-minute hold creation, and Stripe Checkout.
+2. **Multimodal AI Concierge Widget (Text + Voice):** Conversational assistant powered by the Vercel AI SDK that transcribes voice input, extracts structured JSON filters for SQL availability queries, performs vector search (`pgvector`) on unstructured hotel policies, places 15-minute room holds, and renders interactive Generative UI cards.
 
 ### Core Engineering Principles
-* **Single Source of Truth (`booking.service.ts`):** Both the classic REST/Server Action UI and the AI agent invoke the exact same TypeScript domain functions. A room placed on a 30-minute hold via the AI chat widget immediately becomes unavailable on the classic search results page (and vice versa).
+* **Single Source of Truth (`booking.service.ts`):** Both the classic REST/Server Action UI and the AI agent invoke the exact same TypeScript domain functions. A room placed on a 15-minute hold via the AI chat widget immediately becomes unavailable on the classic search results page (and vice versa).
 * **Structured JSON vs. Vector Embeddings Separation:** Exact filters (`checkIn`, `checkOut`, `guests`, `maxPrice`, `quietZone`) are never embedded—the LLM parses them into strict Zod-validated JSON arguments for SQL queries. Only unstructured semantic questions (policies, crib availability, airport shuttle details) use vector embeddings.
 * **Timestamp-Driven Inventory Concurrency:** No mutable availability counters or background cron jobs. Inventory is computed dynamically from `total_units` minus active `'CONFIRMED'` bookings and unexpired `'HOLD'` records (`expires_at > NOW()`), protected by PostgreSQL row-level locks (`SELECT ... FOR UPDATE`).
 
@@ -79,7 +79,7 @@ src/
             ┌───────────────────────────────┐      ┌───────────────────────────────┐
             │      booking.service.ts       │      │       policy.service.ts       │
             │  - checkRoomAvailability()    │      │  - embedQuery() -> pgvector   │
-            │  - createRoomHold() (30 min)  │      │  - searchHotelPolicies()      │
+            │  - createRoomHold() (15 min)  │      │  - searchHotelPolicies()      │
             └───────────────┬───────────────┘      └───────────────┬───────────────┘
                             │                                      │
                             └──────────────────┬───────────────────┘
@@ -97,15 +97,15 @@ src/
    * Guest selects dates (`2027-02-12` to `2027-02-14`) and `2 guests` in `ClassicSearchBar.tsx`.
    * Frontend calls `GET /api/rooms/search?checkIn=2027-02-12&checkOut=2027-02-14&guests=2`.
    * Backend runs `checkRoomAvailability()` and returns only rooms where `total_units - active_bookings > 0`.
-   * Guest opens `/rooms/pinecrest-canopy-suite` and clicks **Hold & Proceed to Checkout** -> calls `POST /api/bookings/hold` -> locks the room for 30 minutes and redirects to Stripe Checkout.
+   * Guest opens `/rooms/pinecrest-canopy-suite` and clicks **Hold & Proceed to Checkout** -> calls `POST /api/bookings/hold` -> locks the room for 15 minutes and redirects to Stripe Checkout.
 2. **AI Chat & Voice Flow:**
    * Guest taps the microphone icon in `ConciergeWidget.tsx` and says: *"Do you have a quiet room for 3 next Friday for 2 nights, and is crib setup free?"*
    * Audio blob posts to `POST /api/voice/transcribe` (Groq Whisper) -> returns plain text transcript.
    * Transcript streams to `POST /api/chat` -> Gemini 2.5 Flash invokes two tools in parallel:
      * `checkAvailability({ checkIn, checkOut, guests: 3, quietZoneOnly: true })` -> calls `booking.service.ts`.
      * `searchHotelPolicies({ query: "crib setup free" })` -> calls `policy.service.ts`.
-   * Client renders `RoomOptionsCard` inside the chat stream. When the guest clicks **Hold This Room** (or asks the bot to hold it), `createRoomHold()` locks the room for **30 minutes**.
-   * **Cross-UI Consistency:** If the user immediately refreshes the Classic Search Bar for those dates, the held room no longer appears until either the 30-minute `expires_at` timestamp passes or the **Reset Demo Holds** button is clicked.
+   * Client renders `RoomOptionsCard` inside the chat stream. When the guest clicks **Hold This Room** (or asks the bot to hold it), `createRoomHold()` locks the room for **15 minutes**.
+   * **Cross-UI Consistency:** If the user immediately refreshes the Classic Search Bar for those dates, the held room no longer appears until either the 15-minute `expires_at` timestamp passes or the **Reset Demo Holds** button is clicked.
 
 ---
 
@@ -376,7 +376,7 @@ const INITIAL_ROOMS = [
     name: "Pinecrest Canopy Suite",
     description:
       "Corner forest-view suite featuring a separate alcove daybed ideal for families with a toddler.",
-    totalUnits: 1, // Single physical unit: ideal for testing 30-minute hold lockouts
+    totalUnits: 1, // Single physical unit: ideal for testing 15-minute hold lockouts
     nightlyRateCents: 24000,
     maxGuests: 3,
     isQuietZone: true,
@@ -437,7 +437,7 @@ const INITIAL_POLICIES = [
     category: "holds_cancellation",
     title: "30-Minute Room Holds and Cancellation Policy",
     content:
-      "Rooms placed on hold via the website or AI concierge are exclusively reserved for 30 minutes while awaiting payment confirmation. If payment is not completed within 30 minutes, the hold expires automatically and the room returns to public inventory. Confirmed bookings may be cancelled free of charge up to 48 hours before check-in.",
+      "Rooms placed on hold via the website or AI concierge are exclusively reserved for 15 minutes while awaiting payment confirmation. If payment is not completed within 15 minutes, the hold expires automatically and the room returns to public inventory. Confirmed bookings may be cancelled free of charge up to 48 hours before check-in.",
   },
 ];
 
@@ -578,5 +578,5 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 6. Build the REST routes (`/api/rooms/search`, `/api/bookings/hold`, `/api/voice/transcribe`, `/api/demo/reset`) and the AI route (`/api/chat`).
 7. Build the frontend pages (`/` with Classic Search + AI Widget, `/rooms/[slug]`) and verify end-to-end lockout behavior:
    * Book or hold **Pinecrest Canopy Suite** (`totalUnits: 1`) via the AI chat widget.
-   * Immediately search the same dates on the Classic Search Bar -> verify the suite is hidden for 30 minutes.
+   * Immediately search the same dates on the Classic Search Bar -> verify the suite is hidden for 15 minutes.
    * Click **Reset Demo Holds** -> verify the suite immediately reappears.
