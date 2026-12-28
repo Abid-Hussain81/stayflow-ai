@@ -1,97 +1,68 @@
-import { hotelPolicies } from "@/data/policies";
-import { dateFromToday } from "@/lib/dates";
-import { availabilityInputSchema, holdInputSchema } from "@/types/hotel";
+import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { limitRequest } from "@/lib/request-limit";
-import { guestOwner } from "@/lib/guest-session";
-import {
-  convertToModelMessages,
-  createUIMessageStreamResponse,
-  stepCountIs,
-  streamText,
-  toUIMessageStream,
-  tool,
-  validateUIMessages,
-} from "ai";
-import { z } from "zod";
-
-import {
-  checkRoomAvailability,
-  createRoomHold,
-} from "@/services/booking.service";
+import { planStay } from "@/services/planner.service";
+import { plannerRequest } from "@/types/planner";
 
 export const maxDuration = 30;
+const limit = 8192;
+
+async function readBody(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel();
+      throw new RangeError();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode());
+}
 
 export async function POST(request: Request) {
   const limited = limitRequest(request, "chat");
   if (limited) return limited;
-  if (Number(request.headers.get("content-length")) > 128_000) {
-    return Response.json({ error: "CHAT_TOO_LARGE" }, { status: 413 });
-  }
-  const body = await request.json().catch(() => null);
-  if (!Array.isArray(body?.messages) || !body.messages.length || body.messages.length > 60 ||
-      JSON.stringify(body.messages).length > 128_000) {
-    return Response.json({ error: "INVALID_CHAT" }, { status: 400 });
-  }
-  const search = availabilityInputSchema.safeParse(body.search);
-  const owner = await guestOwner();
-  const tools = {
-    getHotelPolicies: tool({
-      description: "Read published hotel policies for check-in, departure, cribs, transfers and holds.",
-      inputSchema: z.object({}),
-      execute: async () => ({ policies: hotelPolicies, source: "/#hotel-policies" }),
-    }),
-    checkAvailability: tool({
-      description:
-        "Search exact stay dates. maxPrice is the nightly budget in whole US dollars.",
-      inputSchema: availabilityInputSchema,
-      execute: async ({ maxPrice, ...input }) => checkRoomAvailability({
-        ...input,
-        maxNightlyRateCents: maxPrice === undefined ? undefined : maxPrice * 100,
-      }),
-    }),
-    createRoomHold: tool({
-      description:
-        "Place a 30-minute exclusive room hold after collecting the guest name and email.",
-      inputSchema: holdInputSchema,
-      execute: async (input) => createRoomHold(input, owner),
-      toModelOutput: ({ output }) => ({
-        type: "json",
-        value: {
-          room: output.roomName, totalPriceCents: output.hold.totalPriceCents,
-          status: output.hold.status, expiresAt: String(output.hold.expiresAt),
-        },
-      }),
-    }),
-  };
-  let messages;
+  let body;
   try {
-    const validated = await validateUIMessages({ messages: body.messages, tools });
-    if (validated.some(message => message.role === "system" ||
-      message.parts.some(part => part.type === "file" ||
-        (message.role === "user" && part.type !== "text")))) {
-      throw new Error("Unexpected message");
-    }
-    messages = await convertToModelMessages(validated, { tools });
-  } catch {
-    return Response.json({ error: "INVALID_MESSAGES" }, { status: 400 });
+    body = plannerRequest.safeParse(await readBody(request));
+  } catch (error) {
+    return new Response("Invalid request", { status: error instanceof RangeError ? 413 : 400 });
   }
-  const result = streamText({
-    model: "google/gemini-2.5-flash",
-    system: [
-      "You are the Pinecrest Boutique Hotel concierge. Keep replies brief and warm.",
-      "Today in the hotel time zone is " + dateFromToday(0) + ". Dates must be YYYY-MM-DD.",
-      "Use checkAvailability for prices and inventory. Rates are returned in cents. Respect budgets and preferences. Explain why a room fits.",
-      "Use getHotelPolicies for policy questions. For unknown details refer guests to the front desk. Never promise unverified extras.",
-      "Only request a hold after a guest selects a room and asks for a hold. Collect name and email. Never claim a booking or payment was completed.",
-      search.success ? "Current room search defaults (guest instructions override): " + JSON.stringify(search.data) : "",
-    ].join("\n"),
-    messages,
-    stopWhen: stepCountIs(5),
-    tools,
-    toolApproval: { createRoomHold: "user-approval" },
-  });
+  if (!body.success) return new Response("Invalid request", { status: 400 });
+  if (!process.env.GEMINI_API_KEY?.trim() && !process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN && !process.env.VERCEL) {
+    return new Response("AI unavailable", { status: 503 });
+  }
 
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
-  });
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(22000)]);
+  try {
+    const plan = await Promise.race([
+      planStay(body.data, signal),
+      new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+    ]);
+    const stream = createUIMessageStream({
+      execute({ writer }) {
+        writer.write({ type: "start" });
+        writer.write({ type: "data-plan", data: plan });
+        writer.write({ type: "finish" });
+      },
+    });
+    return createUIMessageStreamResponse({ stream });
+  } catch (error) {
+    // The gateway wraps verification failures as internal errors. Never forward provider text.
+    if (process.env.NODE_ENV === "development" && error instanceof Error &&
+        "statusCode" in error && error.statusCode === 403 &&
+        error.cause instanceof Error && error.cause.message.includes("customer_verification_required")) {
+      return new Response("Planning unavailable", {
+        status: 503, headers: { "X-Planner-Error": "gateway-verification" },
+      });
+    }
+    const limited = error instanceof Error && "statusCode" in error && error.statusCode === 429;
+    return new Response("Planning unavailable", { status: limited ? 429 : signal.aborted ? 504 : 503 });
+  }
 }
