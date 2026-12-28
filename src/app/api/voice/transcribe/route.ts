@@ -25,12 +25,13 @@ export async function POST(request: Request) {
   try {
     const result = await transcribe({
       model: "groq/whisper-large-v3-turbo",
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(15000),
       audio: new Uint8Array(await audio.arrayBuffer()),
     });
 
     return NextResponse.json({ text: result.text });
-  } catch (error) {
-    console.error("Voice transcription failed", error);
+  } catch {
     return NextResponse.json(
       { error: "VOICE_TRANSCRIPTION_FAILED" },
       { status: 500 },
