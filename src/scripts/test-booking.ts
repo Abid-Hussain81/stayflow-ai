@@ -1,126 +1,74 @@
 import assert from "node:assert/strict";
-
+import { randomUUID } from "node:crypto";
 import { config } from "dotenv";
 import { eq } from "drizzle-orm";
+import { dateFromToday } from "@/lib/dates";
 
 config({ path: ".env.local" });
 
 async function main() {
-  const [{ db, closeDatabase }, { bookings, roomTypes }, bookingService] =
-    await Promise.all([
-      import("@/db"),
-      import("@/db/schema"),
-      import("@/services/booking.service"),
-    ]);
-
-  const testSlug = "booking-service-smoke-test";
-  const testDates = {
-    checkIn: "2027-02-12",
-    checkOut: "2027-02-14",
-  };
-
-  let testRoom: { id: string } | undefined;
-
+  const [{ db, closeDatabase }, { bookings, roomTypes }, service] = await Promise.all([
+    import("@/db"), import("@/db/schema"), import("@/services/booking.service"),
+  ]);
+  const owner = randomUUID();
+  const other = randomUUID();
+  const dates = { checkIn: dateFromToday(30), checkOut: dateFromToday(32) };
+  const middle = dateFromToday(31);
+  const id = randomUUID();
+  let inserted = false;
   try {
-    const existingRoom = await db
-      .select({ id: roomTypes.id })
-      .from(roomTypes)
-      .where(eq(roomTypes.slug, testSlug))
-      .limit(1);
-
-    if (existingRoom[0]) {
-      await db
-        .delete(bookings)
-        .where(eq(bookings.roomTypeId, existingRoom[0].id));
-      await db.delete(roomTypes).where(eq(roomTypes.id, existingRoom[0].id));
-    }
-
-    const [room] = await db
-      .insert(roomTypes)
-      .values({
-        slug: testSlug,
-        name: "Booking Service Smoke Test",
-        description: "Temporary room used to verify booking-domain behavior.",
-        totalUnits: 1,
-        nightlyRateCents: 15000,
-        maxGuests: 2,
-        isQuietZone: true,
-        amenities: ["Test"],
-        imageUrl: "/images/test.jpg",
-      })
-      .returning();
-    testRoom = room;
-
-    const availableBefore = await bookingService.checkRoomAvailability({
-      ...testDates,
-      guests: 2,
+    await db.insert(roomTypes).values({
+      id, slug: "test-" + id, name: "Temporary test suite",
+      description: "Booking service test", totalUnits: 2, nightlyRateCents: 15000,
+      maxGuests: 2, isQuietZone: true, amenities: [], imageUrl: "/images/test.jpg",
     });
-    assert(availableBefore.some((candidate) => candidate.id === room.id));
+    inserted = true;
+    const input = {
+      ...dates, roomTypeId: id, guestName: "Test", guestEmail: "test@example.com",
+      guestsCount: 2, specialRequests: "Crib",
+    };
+    const available = async (maxNightlyRateCents?: number) => {
+      const rooms = await service.checkRoomAvailability({ ...dates, guests: 2, maxNightlyRateCents });
+      return rooms.find(room => room.id === id)?.availableNow ?? 0;
+    };
+    assert.equal(await available(14999), 0);
+    assert.equal(await available(15000), 2);
+    await assert.rejects(service.createRoomHold({ ...input, checkIn: dateFromToday(-1) }, owner), /INVALID_STAY/);
+    await assert.rejects(service.checkRoomAvailability({ ...dates, checkOut: dates.checkIn, guests: 2 }), /INVALID_STAY/);
+    const first = await service.createRoomHold({ ...input, checkOut: middle }, owner);
+    const second = await service.createRoomHold({ ...input, checkIn: middle }, other);
+    assert.equal(first.expiresInMinutes, 30);
+    assert.equal(first.hold.totalPriceCents, 15000);
+    assert.equal(await available(), 1);
+    assert.equal((await service.getRoomHold(first.hold.id, owner)).hold.specialRequests, "Crib");
+    await assert.rejects(service.getRoomHold(first.hold.id, other), /NOT_FOUND/);
+    await assert.rejects(service.confirmRoomHold(first.hold.id, other), /NOT_FOUND/);
 
-    const result = await bookingService.createRoomHold({
-      roomTypeId: room.id,
-      guestName: "Test Guest",
-      guestEmail: "test@example.com",
-      guestsCount: 2,
-      ...testDates,
-    });
-
-    assert.equal(result.expiresInMinutes, 15);
-    assert.equal(result.hold.status, "HOLD");
-
-    const availableDuringHold =
-      await bookingService.checkRoomAvailability({
-        ...testDates,
-        guests: 2,
-      });
-    assert(!availableDuringHold.some((candidate) => candidate.id === room.id));
-
-    await bookingService.resetActiveHolds();
-
-    const concurrentResults = await Promise.allSettled([
-      bookingService.createRoomHold({
-        roomTypeId: room.id,
-        guestName: "Concurrent Guest One",
-        guestEmail: "concurrent-one@example.com",
-        guestsCount: 2,
-        ...testDates,
-      }),
-      bookingService.createRoomHold({
-        roomTypeId: room.id,
-        guestName: "Concurrent Guest Two",
-        guestEmail: "concurrent-two@example.com",
-        guestsCount: 2,
-        ...testDates,
-      }),
+    const race = await Promise.allSettled([
+      service.createRoomHold(input, owner), service.createRoomHold(input, other),
     ]);
-    assert.equal(
-      concurrentResults.filter((result) => result.status === "fulfilled")
-        .length,
-      1,
-    );
-    assert.equal(
-      concurrentResults.filter((result) => result.status === "rejected")
-        .length,
-      1,
-    );
-
-    await bookingService.resetActiveHolds();
-
-    const availableAfterReset =
-      await bookingService.checkRoomAvailability({
-        ...testDates,
-        guests: 2,
-      });
-    assert(availableAfterReset.some((candidate) => candidate.id === room.id));
-
-    console.log("Booking service smoke test passed.");
+    assert.equal(race.filter(r => r.status === "fulfilled").length, 1);
+    assert.match(String(race.find(r => r.status === "rejected")?.reason), /ROOM_UNAVAILABLE/);
+    assert.equal(await available(), 0);
+    await service.confirmRoomHold(first.hold.id, owner, "Late check-in");
+    await assert.rejects(service.confirmRoomHold(first.hold.id, owner), /NOT_FOUND/);
+    const [confirmed] = await db.select().from(bookings).where(eq(bookings.id, first.hold.id));
+    assert.equal(confirmed.specialRequests, "Late check-in");
+    assert.equal(confirmed.status, "CONFIRMED");
+    await service.resetActiveHolds(owner);
+    assert.equal((await service.getRoomHold(second.hold.id, other)).hold.status, "HOLD");
+    await service.resetActiveHolds(other);
+    assert.equal(await available(), 1);
+    const expired = await service.createRoomHold(input, owner);
+    await db.update(bookings).set({ expiresAt: new Date(0) }).where(eq(bookings.id, expired.hold.id));
+    await assert.rejects(service.confirmRoomHold(expired.hold.id, owner), /NOT_FOUND/);
+    assert.equal(await available(), 1);
+    console.log("Booking tests passed: nightly inventory, race, ownership, expiry, dates, budget and requests.");
   } finally {
     try {
-      if (testRoom) {
-        await db
-          .delete(bookings)
-          .where(eq(bookings.roomTypeId, testRoom.id));
-        await db.delete(roomTypes).where(eq(roomTypes.id, testRoom.id));
+      if (inserted) {
+        await db.delete(bookings).where(eq(bookings.roomTypeId, id));
+        await db.delete(roomTypes).where(eq(roomTypes.id, id));
       }
     } finally {
       await closeDatabase();
@@ -129,6 +77,6 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error("Booking service smoke test failed:", error);
+  console.error("Booking service test failed:", error);
   process.exitCode = 1;
 });

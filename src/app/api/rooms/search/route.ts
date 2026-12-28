@@ -6,8 +6,8 @@ import { checkRoomAvailability } from "@/services/booking.service";
 const searchSchema = z.object({
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  guests: z.coerce.number().int().min(1).max(6).default(2),
-  maxPrice: z.coerce.number().int().min(0).optional(),
+  guests: z.coerce.number().int().min(1).max(4).default(2),
+  maxPrice: z.coerce.number().int().min(0).max(100000).optional(),
   quietZone: z.enum(["true", "false"]).optional(),
 });
 
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       checkIn: parsed.data.checkIn,
       checkOut: parsed.data.checkOut,
       guests: parsed.data.guests,
-      maxNightlyRateCents: parsed.data.maxPrice
+      maxNightlyRateCents: parsed.data.maxPrice !== undefined
         ? parsed.data.maxPrice * 100
         : undefined,
       quietZoneOnly: parsed.data.quietZone === "true",

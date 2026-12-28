@@ -1,18 +1,13 @@
+import { limitRequest } from "@/lib/request-limit";
+import { guestOwner } from "@/lib/guest-session";
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { holdInputSchema } from "@/types/hotel";
 
 import { createRoomHold } from "@/services/booking.service";
 
-const holdSchema = z.object({
-  roomTypeId: z.string().uuid(),
-  guestName: z.string().trim().min(1).max(120),
-  guestEmail: z.string().trim().email().max(254),
-  guestsCount: z.coerce.number().int().min(1).max(6),
-  checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
-
 export async function POST(request: Request) {
+  const limited = limitRequest(request, "hold");
+  if (limited) return limited;
   let body: unknown;
 
   try {
@@ -24,7 +19,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = holdSchema.safeParse(body);
+  const parsed = holdInputSchema.safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -34,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await createRoomHold(parsed.data);
+    const result = await createRoomHold(parsed.data, await guestOwner());
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

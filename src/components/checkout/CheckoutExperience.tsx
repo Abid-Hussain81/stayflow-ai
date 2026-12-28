@@ -1,0 +1,419 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+
+import { BookingConfirmed } from "@/components/checkout/BookingConfirmed";
+import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
+import { HoldCountdown } from "@/components/checkout/HoldCountdown";
+import { nightsBetween } from "@/lib/dates";
+import {
+  parseBookingHoldResult,
+  type BookingHoldResultDTO,
+  type RoomAvailabilityDTO,
+} from "@/types/hotel";
+
+interface CheckoutParams {
+  roomId: string;
+  roomSlug: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  holdId: string;
+}
+
+function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
+  return {
+    roomId: searchParams.get("roomId") ?? "",
+    roomSlug: searchParams.get("roomSlug") ?? "",
+    checkIn: searchParams.get("checkIn") ?? "",
+    checkOut: searchParams.get("checkOut") ?? "",
+    guests: Math.min(
+      4,
+      Math.max(1, Number(searchParams.get("guests") ?? 2) || 2),
+    ),
+    holdId: searchParams.get("holdId") ?? "",
+  };
+}
+
+function heldRoom({ room, hold }: BookingHoldResultDTO): RoomAvailabilityDTO {
+  return {
+    ...room,
+    nights: nightsBetween(hold.checkIn, hold.checkOut),
+    totalPriceCents: hold.totalPriceCents,
+    availableNow: 0,
+  };
+}
+
+export function CheckoutExperience() {
+  const searchParams = useSearchParams();
+  const params = useMemo(
+    () => parseCheckoutParams(new URLSearchParams(searchParams.toString())),
+    [searchParams],
+  );
+  return (
+    <CheckoutContent
+      key={searchParams.toString()}
+      params={params}
+    />
+  );
+}
+
+function CheckoutContent({ params }: { params: CheckoutParams }) {
+  const [room, setRoom] = useState<RoomAvailabilityDTO | null>(null);
+  const [holdResult, setHoldResult] =
+    useState<BookingHoldResultDTO | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [specialRequests, setSpecialRequests] = useState("");
+  const [isLoadingRoom, setIsLoadingRoom] = useState(true);
+  const [isHolding, setIsHolding] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [holdError, setHoldError] = useState<string | null>(null);
+  const [holdConflict, setHoldConflict] = useState(false);
+  const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        if (params.holdId) {
+          const response = await fetch(
+            `/api/bookings/hold?holdId=${params.holdId}`,
+            { signal: controller.signal },
+          );
+          const data = (await response.json()) as unknown;
+          if (!response.ok) {
+            throw new Error("This hold has expired, was released, or belongs to another browser.");
+          }
+          const result = parseBookingHoldResult(data);
+          if (!result) {
+            throw new Error("This hold has expired, was released, or belongs to another browser.");
+          }
+
+          setHoldResult(result);
+          setGuestName(result.hold.guestName);
+          setGuestEmail(result.hold.guestEmail);
+          setSpecialRequests(result.hold.specialRequests ?? "");
+          setRoom(heldRoom(result));
+          return;
+        }
+
+        const query = new URLSearchParams({
+          checkIn: params.checkIn,
+          checkOut: params.checkOut,
+          guests: String(params.guests),
+        });
+        const response = await fetch(`/api/rooms/search?${query.toString()}`, {
+          signal: controller.signal,
+        });
+        const data = (await response.json()) as {
+          rooms?: RoomAvailabilityDTO[];
+          error?: unknown;
+        };
+        if (!response.ok) {
+          throw new Error("Unable to load room details.");
+        }
+
+        const availableRoom = (data.rooms ?? []).find(
+          (candidate) =>
+            params.roomId ? candidate.id === params.roomId : candidate.slug === params.roomSlug,
+        );
+        if (!availableRoom) {
+          setLoadError("This room is no longer available for your stay. Please choose another room.");
+          return;
+        }
+        setRoom(availableRoom);
+      } catch (fetchError: unknown) {
+        if (
+          fetchError instanceof DOMException &&
+          fetchError.name === "AbortError"
+        ) {
+          return;
+        }
+        setLoadError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Unable to load room details.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingRoom(false);
+        }
+      }
+    }
+
+    void load();
+    return () => controller.abort();
+  }, [params]);
+
+  useEffect(() => {
+    if (!holdResult) return;
+    const delay = Date.parse(holdResult.hold.expiresAt) - Date.now();
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, delay));
+    return () => window.clearTimeout(timer);
+  }, [holdResult]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!room || expired) {
+      return;
+    }
+
+    setHoldError(null);
+    setHoldConflict(false);
+
+    if (holdResult) {
+      setIsConfirming(true);
+      try {
+        const response = await fetch("/api/bookings/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ holdId: holdResult.hold.id, specialRequests }),
+        });
+        const data = (await response.json()) as {
+          booking?: { id: string };
+          error?: string;
+        };
+
+        if (!response.ok || !data.booking) {
+          throw new Error(
+            data.error === "ROOM_HOLD_EXPIRED_OR_NOT_FOUND"
+              ? "This hold expired. Return to room search and try again."
+              : "Unable to confirm the booking.",
+          );
+        }
+
+        setConfirmedBookingId(data.booking.id);
+      } catch (confirmError) {
+        setHoldError(
+          confirmError instanceof Error
+            ? confirmError.message
+            : "Unable to confirm the booking.",
+        );
+      } finally {
+        setIsConfirming(false);
+      }
+      return;
+    }
+
+    setIsHolding(true);
+    try {
+      const response = await fetch("/api/bookings/hold", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roomTypeId: room.id,
+          guestName,
+          guestEmail,
+          specialRequests,
+          guestsCount: params.guests,
+          checkIn: params.checkIn,
+          checkOut: params.checkOut,
+        }),
+      });
+      const data = (await response.json()) as unknown;
+
+      if (response.status === 409) {
+        setHoldConflict(true);
+        return;
+      }
+
+      const result = parseBookingHoldResult(data);
+      if (!response.ok || !result) {
+        throw new Error("Unable to place the room hold.");
+      }
+
+      setHoldResult(result);
+      setRoom(heldRoom(result));
+      const url = new URL(window.location.href);
+      url.searchParams.set("holdId", result.hold.id);
+      window.history.replaceState(null, "", url);
+    } catch (holdException) {
+      setHoldError(
+        holdException instanceof Error
+          ? holdException.message
+          : "Unable to place the room hold.",
+      );
+    } finally {
+      setIsHolding(false);
+    }
+  }
+
+  if (confirmedBookingId && holdResult) {
+    return (
+      <main className="min-h-screen bg-[#f7f5f0] px-4 py-16 sm:px-6 lg:px-8">
+        <BookingConfirmed
+          bookingId={confirmedBookingId}
+          roomName={holdResult.roomName}
+          checkIn={holdResult.hold.checkIn}
+          checkOut={holdResult.hold.checkOut}
+          guestName={guestName}
+        />
+      </main>
+    );
+  }
+
+  if (isLoadingRoom) {
+    return (
+      <main className="min-h-screen bg-[#f7f5f0] px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl animate-pulse">
+          <div className="h-12 w-72 rounded bg-stone-200" />
+          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_0.75fr]">
+            <div className="h-[560px] rounded-3xl bg-stone-200" />
+            <div className="h-[520px] rounded-3xl bg-stone-200" />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (loadError || !room) {
+    return (
+      <main className="min-h-screen bg-[#f7f5f0] px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl rounded-3xl border border-red-200 bg-white p-8 text-center">
+          <h1 className="text-2xl font-semibold text-red-800">
+            Room details unavailable
+          </h1>
+          <p className="mt-3 text-stone-600">
+            {loadError ?? "This room could not be found."}
+          </p>
+          <Link
+            className="mt-6 inline-flex rounded-xl bg-emerald-950 px-5 py-3 font-semibold text-white"
+            href="/rooms"
+          >
+            Return to room search
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  const roomSearchParams = new URLSearchParams({
+    checkIn: params.checkIn,
+    checkOut: params.checkOut,
+    guests: String(params.guests),
+  });
+
+  return (
+    <main className="min-h-screen bg-[#f7f5f0] px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="mb-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
+            Direct booking demo
+          </p>
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+            Complete your reservation
+          </h1>
+        </header>
+
+        {holdConflict ? (
+          <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+            <p className="font-semibold">
+              This room was just reserved by another guest.
+            </p>
+            <Link
+              className="mt-3 inline-block text-sm font-semibold underline"
+              href={`/rooms?${roomSearchParams.toString()}`}
+            >
+              Back to rooms with these dates
+            </Link>
+          </div>
+        ) : null}
+
+        {holdResult ? (
+          <div className="mb-6">
+            {expired ? (
+              <Link className="block rounded-xl bg-amber-50 p-4 text-amber-900 underline" href={`/rooms?${roomSearchParams}`}>
+                Your hold expired. Check these dates again
+              </Link>
+            ) : <HoldCountdown expiresAt={holdResult.hold.expiresAt} />}
+          </div>
+        ) : null}
+
+        <div className="grid gap-8 lg:grid-cols-[1fr_0.75fr]">
+          <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+            <h2 className="text-2xl font-semibold">Guest details</h2>
+            <p className="mt-2 text-sm text-stone-600">
+              {expired ? "Check availability again to continue." : holdResult
+                ? "Your room is held. Confirm this demo booking without a charge."
+                : "Your room will be held for 30 minutes after these details are submitted."}
+            </p>
+
+            <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
+              <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
+                Full Name
+                <input
+                  className="rounded-xl border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  readOnly={!!holdResult || isHolding}
+                  maxLength={120}
+                  value={guestName}
+                  onChange={(event) => setGuestName(event.target.value)}
+                  autoComplete="name"
+                  required
+                />
+              </label>
+
+              <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
+                Email Address
+                <input
+                  className="rounded-xl border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  readOnly={!!holdResult || isHolding}
+                  maxLength={254}
+                  value={guestEmail}
+                  onChange={(event) => setGuestEmail(event.target.value)}
+                  type="email"
+                  autoComplete="email"
+                  required
+                />
+              </label>
+
+              <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
+                Special Requests <span className="text-stone-400">(optional)</span>
+                <textarea
+                  className="min-h-28 rounded-xl border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  maxLength={1000}
+                  readOnly={isHolding || isConfirming}
+                  value={specialRequests}
+                  onChange={(event) => setSpecialRequests(event.target.value)}
+                  placeholder="Crib setup, 1:00 PM late checkout, airport pickup..."
+                />
+              </label>
+
+              {holdError ? (
+                <p className="text-sm text-red-700">{holdError}</p>
+              ) : null}
+
+              <button
+                className="w-full rounded-xl bg-emerald-950 px-6 py-4 font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
+                type="submit"
+                disabled={isHolding || isConfirming || holdConflict || expired}
+              >
+                {expired ? "Hold expired" : isHolding
+                  ? "Holding room..."
+                  : isConfirming
+                    ? "Confirming..."
+                    : holdResult
+                      ? "Confirm demo booking"
+                      : "Hold room for 30 minutes"}
+              </button>
+            </form>
+          </section>
+
+          <CheckoutSummary
+            room={room}
+            checkIn={holdResult?.hold.checkIn ?? params.checkIn}
+            checkOut={holdResult?.hold.checkOut ?? params.checkOut}
+            guests={holdResult?.hold.guestsCount ?? params.guests}
+          />
+        </div>
+      </div>
+    </main>
+  );
+}

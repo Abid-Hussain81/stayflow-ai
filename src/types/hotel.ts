@@ -1,0 +1,115 @@
+import { z } from "zod";
+
+export interface RoomAvailabilityDTO {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  totalUnits: number;
+  nightlyRateCents: number;
+  maxGuests: number;
+  isQuietZone: boolean;
+  amenities: string[];
+  imageUrl: string;
+  availableNow: number;
+  nights: number;
+  totalPriceCents: number;
+}
+
+export interface BookingHoldDTO {
+  id: string;
+  roomTypeId: string;
+  guestName: string;
+  guestEmail: string;
+  guestsCount: number;
+  checkIn: string;
+  checkOut: string;
+  totalPriceCents: number;
+  status: "HOLD";
+  expiresAt: string;
+  specialRequests: string | null;
+  createdAt: string;
+}
+
+export interface BookingHoldResultDTO {
+  room: Omit<RoomAvailabilityDTO, "availableNow" | "nights" | "totalPriceCents">;
+  hold: BookingHoldDTO;
+  roomName: string;
+  roomSlug: string;
+  expiresInMinutes: number;
+}
+
+export interface SearchFilters {
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  quietZone: boolean;
+  maxPrice?: number;
+}
+
+export const holdInputSchema = z.object({
+  roomTypeId: z.string().uuid(),
+  guestName: z.string().trim().min(1).max(120),
+  guestEmail: z.string().trim().email().max(254),
+  specialRequests: z.string().trim().max(1000).optional(),
+  guestsCount: z.number().int().min(1).max(4),
+  checkIn: z.iso.date(),
+  checkOut: z.iso.date(),
+});
+
+export const roomAvailabilitySchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string(),
+  totalUnits: z.number(),
+  nightlyRateCents: z.number(),
+  maxGuests: z.number(),
+  isQuietZone: z.boolean(),
+  amenities: z.array(z.string()),
+  imageUrl: z.string(),
+  availableNow: z.number(),
+  nights: z.number(),
+  totalPriceCents: z.number(),
+});
+
+export const bookingHoldSchema = z.object({
+  id: z.string(),
+  roomTypeId: z.string(),
+  guestName: z.string(),
+  guestEmail: z.string(),
+  guestsCount: z.number(),
+  checkIn: z.string(),
+  checkOut: z.string(),
+  totalPriceCents: z.number(),
+  status: z.literal("HOLD"),
+  expiresAt: z.string(),
+  specialRequests: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const bookingHoldResultSchema = z.object({
+  room: roomAvailabilitySchema.omit({ availableNow: true, nights: true, totalPriceCents: true }),
+  hold: bookingHoldSchema,
+  roomName: z.string(),
+  roomSlug: z.string(),
+  expiresInMinutes: z.number(),
+});
+
+export const availabilityInputSchema = z.object({
+  checkIn: z.iso.date(),
+  checkOut: z.iso.date(),
+  guests: z.number().int().min(1).max(4),
+  quietZoneOnly: z.boolean().optional(),
+  maxPrice: z.number().int().nonnegative().max(100000).optional(),
+});
+
+export function parseRoomAvailabilityArray(value: unknown) {
+  const parsed = z.array(roomAvailabilitySchema).safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export function parseBookingHoldResult(value: unknown) {
+  const parsed = bookingHoldResultSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}

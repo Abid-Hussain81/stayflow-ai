@@ -1,3 +1,4 @@
+import { roomImage } from "@/data/rooms";
 import { config } from "dotenv";
 
 config({ path: ".env.local" });
@@ -64,7 +65,8 @@ async function seedRooms() {
     import("@/db/schema"),
   ]);
 
-  for (const room of INITIAL_ROOMS) {
+  for (const preset of INITIAL_ROOMS) {
+    const room = { ...preset, imageUrl: roomImage(preset) };
     await db
       .insert(roomTypes)
       .values({ ...room, amenities: [...room.amenities] })

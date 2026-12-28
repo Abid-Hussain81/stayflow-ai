@@ -1,9 +1,10 @@
-import { and, eq, gt, lt, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 
+import { dateFromToday, nightsBetween } from "@/lib/dates";
 import { db } from "@/db";
 import { bookings, roomTypes } from "@/db/schema";
 
-export const ROOM_HOLD_DURATION_MINUTES = 15;
+export const ROOM_HOLD_DURATION_MINUTES = 30;
 
 export interface AvailabilityParams {
   checkIn: string;
@@ -15,6 +16,7 @@ export interface AvailabilityParams {
 
 export interface RoomHoldInput {
   roomTypeId: string;
+  specialRequests?: string;
   guestName: string;
   guestEmail: string;
   guestsCount: number;
@@ -39,7 +41,7 @@ function validateStay(checkIn: string, checkOut: string) {
   const checkInDate = parseDate(checkIn, "checkIn");
   const checkOutDate = parseDate(checkOut, "checkOut");
 
-  if (checkOutDate <= checkInDate) {
+  if (checkIn < dateFromToday(0) || checkOutDate <= checkInDate) {
     throw new Error("INVALID_STAY_DATES");
   }
 
@@ -48,6 +50,7 @@ function validateStay(checkIn: string, checkOut: string) {
       (1000 * 60 * 60 * 24),
   );
 
+  if (nights > 365) throw new Error("INVALID_STAY_DATES");
   return { nights };
 }
 
@@ -57,20 +60,38 @@ function validateGuests(guests: number) {
   }
 }
 
-function activeBookingCondition(
-  roomTypeId: SQLWrapper | string,
-  checkIn: string,
-  checkOut: string,
-) {
+// Count each night separately. A departure frees the unit for that night.
+function peakOccupancy(checkIn: string, checkOut: string) {
+  return sql<number>`COALESCE((
+    SELECT COUNT(*)::int
+    FROM bookings b
+    CROSS JOIN LATERAL generate_series(
+      greatest(b.check_in, ${checkIn}::date)::timestamp,
+      (least(b.check_out, ${checkOut}::date) - 1)::timestamp,
+      interval '1 day'
+    ) AS night(day)
+    WHERE b.room_type_id = room_types.id
+      AND b.check_in < ${checkOut}::date AND b.check_out > ${checkIn}::date
+      AND (b.status = 'CONFIRMED' OR (b.status = 'HOLD' AND b.expires_at > NOW()))
+    GROUP BY night.day
+    ORDER BY COUNT(*) DESC LIMIT 1
+  ), 0)`;
+}
+
+function ownedHold(holdId: string, ownerHash: string) {
   return and(
-    eq(bookings.roomTypeId, roomTypeId),
-    lt(bookings.checkIn, checkOut),
-    gt(bookings.checkOut, checkIn),
-    or(
-      eq(bookings.status, "CONFIRMED"),
-      and(eq(bookings.status, "HOLD"), gt(bookings.expiresAt, sql`NOW()`)),
-    ),
+    eq(bookings.id, holdId),
+    eq(bookings.ownerHash, ownerHash),
+    eq(bookings.status, "HOLD"),
+    gt(bookings.expiresAt, sql`NOW()`),
   );
+}
+
+function guestHold(row: typeof bookings.$inferSelect) {
+  const { id, roomTypeId, guestName, guestEmail, guestsCount, checkIn, checkOut,
+    specialRequests, totalPriceCents, status, expiresAt, createdAt } = row;
+  return { id, roomTypeId, guestName, guestEmail, guestsCount, checkIn, checkOut,
+    specialRequests, totalPriceCents, status, expiresAt, createdAt };
 }
 
 export async function checkRoomAvailability(params: AvailabilityParams) {
@@ -107,15 +128,11 @@ export async function checkRoomAvailability(params: AvailabilityParams) {
       isQuietZone: roomTypes.isQuietZone,
       amenities: roomTypes.amenities,
       imageUrl: roomTypes.imageUrl,
-      occupiedUnits: sql<number>`COUNT(${bookings.id})::int`,
+      occupiedUnits: peakOccupancy(params.checkIn, params.checkOut),
     })
     .from(roomTypes)
-    .leftJoin(
-      bookings,
-      activeBookingCondition(roomTypes.id, params.checkIn, params.checkOut),
-    )
     .where(and(...conditions))
-    .groupBy(roomTypes.id);
+    .orderBy(roomTypes.nightlyRateCents);
 
   return rows
     .map((room) => {
@@ -131,7 +148,7 @@ export async function checkRoomAvailability(params: AvailabilityParams) {
     .filter((room) => room.availableNow > 0);
 }
 
-export async function createRoomHold(input: RoomHoldInput) {
+export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
   validateGuests(input.guestsCount);
   const { nights } = validateStay(input.checkIn, input.checkOut);
 
@@ -155,17 +172,9 @@ export async function createRoomHold(input: RoomHoldInput) {
     }
 
     const [occupancy] = await tx
-      .select({
-        occupied: sql<number>`COUNT(${bookings.id})::int`,
-      })
-      .from(bookings)
-      .where(
-        activeBookingCondition(
-          input.roomTypeId,
-          input.checkIn,
-          input.checkOut,
-        ),
-      );
+      .select({ occupied: peakOccupancy(input.checkIn, input.checkOut) })
+      .from(roomTypes)
+      .where(eq(roomTypes.id, room.id));
 
     if (room.totalUnits - occupancy.occupied <= 0) {
       throw new Error("ROOM_UNAVAILABLE_OR_HELD");
@@ -179,6 +188,8 @@ export async function createRoomHold(input: RoomHoldInput) {
       .insert(bookings)
       .values({
         roomTypeId: input.roomTypeId,
+        ownerHash,
+        specialRequests: input.specialRequests?.trim() || null,
         guestName: input.guestName.trim(),
         guestEmail: input.guestEmail.trim(),
         guestsCount: input.guestsCount,
@@ -191,17 +202,69 @@ export async function createRoomHold(input: RoomHoldInput) {
       .returning();
 
     return {
-      hold,
+      hold: guestHold(hold),
+      room,
       roomName: room.name,
+      roomSlug: room.slug,
       expiresInMinutes: ROOM_HOLD_DURATION_MINUTES,
     };
   });
 }
 
-export async function resetActiveHolds() {
+export async function getRoomHold(holdId: string, ownerHash: string) {
+  const [result] = await db
+    .select({
+      hold: bookings,
+      room: roomTypes,
+      roomName: roomTypes.name,
+      roomSlug: roomTypes.slug,
+    })
+    .from(bookings)
+    .innerJoin(roomTypes, eq(bookings.roomTypeId, roomTypes.id))
+    .where(ownedHold(holdId, ownerHash))
+    .limit(1);
+
+  if (!result) {
+    throw new Error("ROOM_HOLD_NOT_FOUND");
+  }
+
+  return {
+    hold: guestHold(result.hold),
+    room: {
+      ...result.room,
+      nightlyRateCents: result.hold.totalPriceCents / nightsBetween(result.hold.checkIn, result.hold.checkOut),
+    },
+    roomName: result.roomName,
+    roomSlug: result.roomSlug,
+    expiresInMinutes: ROOM_HOLD_DURATION_MINUTES,
+  };
+}
+
+export async function confirmRoomHold(
+  holdId: string, ownerHash: string, specialRequests?: string,
+) {
+  const [confirmed] = await db
+    .update(bookings)
+    .set({
+      status: "CONFIRMED",
+      expiresAt: null,
+      specialRequests: specialRequests === undefined ? undefined : specialRequests.trim() || null,
+    })
+    .where(ownedHold(holdId, ownerHash))
+    .returning({ id: bookings.id, status: bookings.status });
+
+  if (!confirmed) throw new Error("ROOM_HOLD_EXPIRED_OR_NOT_FOUND");
+  return confirmed;
+}
+
+export async function resetActiveHolds(ownerHash: string) {
   return db
     .update(bookings)
     .set({ status: "CANCELLED" })
-    .where(eq(bookings.status, "HOLD"))
+    .where(and(
+      eq(bookings.ownerHash, ownerHash),
+      eq(bookings.status, "HOLD"),
+      gt(bookings.expiresAt, sql`NOW()`),
+    ))
     .returning({ id: bookings.id });
 }

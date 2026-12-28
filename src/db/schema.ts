@@ -40,6 +40,8 @@ export const bookings = pgTable(
     roomTypeId: uuid("room_type_id")
       .notNull()
       .references(() => roomTypes.id, { onDelete: "restrict" }),
+    ownerHash: text("owner_hash"),
+    specialRequests: text("special_requests"),
     guestName: text("guest_name").notNull(),
     guestEmail: text("guest_email").notNull(),
     guestsCount: integer("guests_count").notNull(),
