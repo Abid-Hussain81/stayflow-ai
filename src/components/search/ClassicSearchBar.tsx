@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { searchQuery } from "@/lib/search";
-import { addDays, dateFromToday } from "@/lib/dates";
+import { StayDates } from "./StayDates";
+import { dateFromToday } from "@/lib/dates";
 import type { SearchFilters } from "@/types/hotel";
 
 export type { SearchFilters } from "@/types/hotel";
@@ -57,48 +58,16 @@ export function ClassicSearchBar({
     <form
       className={
         compact
-          ? "grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[1fr_1fr_0.65fr_0.8fr_0.8fr_auto]"
+          ? "grid gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[1fr_1fr_0.65fr_0.8fr_auto]"
           : "grid gap-4 sm:grid-cols-2"
       }
       onSubmit={handleSubmit}
     >
-      <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-stone-700">
-        Check-in Date
-        <input
-          className="min-w-0 w-full rounded-xl border border-stone-300 px-3 py-3 text-stone-950 outline-none transition focus:border-emerald-900"
-          type="date"
-          min={dateFromToday(0)}
-          value={currentFilters.checkIn}
-          onChange={(event) =>
-            updateFilters({
-              ...currentFilters,
-              checkIn: event.target.value,
-              checkOut: currentFilters.checkOut <= event.target.value
-                ? addDays(event.target.value, 1)
-                : currentFilters.checkOut,
-            })
-          }
-          required
-        />
-      </label>
-
-      <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-stone-700">
-        Check-out Date
-        <input
-          className="min-w-0 w-full rounded-xl border border-stone-300 px-3 py-3 text-stone-950 outline-none transition focus:border-emerald-900"
-          type="date"
-          min={addDays(currentFilters.checkIn, 1)}
-          max={addDays(currentFilters.checkIn, 365)}
-          value={currentFilters.checkOut}
-          onChange={(event) =>
-            updateFilters({
-              ...currentFilters,
-              checkOut: event.target.value,
-            })
-          }
-          required
-        />
-      </label>
+      <StayDates
+        checkIn={currentFilters.checkIn}
+        checkOut={currentFilters.checkOut}
+        onChange={(dates) => updateFilters({ ...currentFilters, ...dates })}
+      />
 
       <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-stone-700">
         Guests
@@ -120,23 +89,7 @@ export function ClassicSearchBar({
         </select>
       </label>
 
-      <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-stone-700">
-        Max $ / night
-        <input
-          className="w-full rounded-xl border border-stone-300 px-3 py-3 text-stone-950 focus:border-emerald-900"
-          type="number"
-          min={0}
-          max={100000}
-          placeholder="Any price"
-          value={currentFilters.maxPrice ?? ""}
-          onChange={(event) => updateFilters({
-            ...currentFilters,
-            maxPrice: event.target.value === "" ? undefined : Number(event.target.value),
-          })}
-        />
-      </label>
-
-      <label className="flex items-center gap-3 text-sm font-medium text-stone-700">
+      <label className="flex self-end sm:min-h-[46px] items-center gap-3 text-sm font-medium text-stone-700">
         <input
           className="h-4 w-4 accent-emerald-900"
           type="checkbox"
@@ -152,12 +105,29 @@ export function ClassicSearchBar({
       </label>
 
       <button
-        className="h-[52px] self-end rounded-xl bg-emerald-950 px-6 font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
+        className={`sm:col-span-2 ${compact ? "lg:col-span-1" : ""} h-[52px] self-end rounded-xl bg-emerald-950 px-6 font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60`}
         type="submit"
         disabled={isSearching}
       >
         {isSearching ? "Searching..." : "Search rooms"}
       </button>
+      {(currentFilters.maxPrice !== undefined || !!currentFilters.amenities?.length) && (
+        <div className="col-span-full flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-stone-600">Preferences</span>
+          {currentFilters.maxPrice !== undefined && (
+            <button type="button" className="rounded-full bg-emerald-50 px-3 py-2 text-emerald-950"
+              onClick={() => updateFilters({ ...currentFilters, maxPrice: undefined })}>
+              Up to ${currentFilters.maxPrice}/night &times;
+            </button>
+          )}
+          {currentFilters.amenities?.map((item, i) => (
+            <button key={i} type="button" className="rounded-full bg-emerald-50 px-3 py-2 text-emerald-950"
+              onClick={() => updateFilters({ ...currentFilters, amenities: currentFilters.amenities?.filter((_, n) => n !== i) })}>
+              {item} &times;
+            </button>
+          ))}
+        </div>
+      )}
     </form>
   );
 }

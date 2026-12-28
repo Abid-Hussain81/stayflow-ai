@@ -8,6 +8,7 @@ export function readSearch(params: URLSearchParams): SearchFilters {
     checkOut: params.get("checkOut") || dateFromToday(3),
     guests: Math.min(4, Math.max(1, Number(params.get("guests")) || 2)),
     quietZone: params.get("quietZone") === "true",
+    amenities: params.getAll("amenity").slice(0, 6),
     maxPrice: Number.isInteger(maxPrice) && maxPrice >= 0 ? maxPrice : undefined,
   };
 }
@@ -18,5 +19,6 @@ export function searchQuery(filters: SearchFilters) {
     guests: String(filters.guests), quietZone: String(filters.quietZone),
   });
   if (filters.maxPrice !== undefined) params.set("maxPrice", String(filters.maxPrice));
+  for (const amenity of filters.amenities ?? []) params.append("amenity", amenity);
   return params;
 }

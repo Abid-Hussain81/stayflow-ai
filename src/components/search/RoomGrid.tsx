@@ -110,7 +110,7 @@ function RoomDetailInspector({
             <p className="mt-3 text-sm leading-6 text-stone-600">
               Check-in is from 3:00 PM. Direct-booking guests receive 1:00 PM
               late checkout when available. Complimentary crib setup is available
-              on request. A room hold expires after 30 minutes.
+              on request for family suites. A room hold expires after 30 minutes.
             </p>
           </div>
 
@@ -179,7 +179,7 @@ export function RoomGrid({
       <div className="rounded-3xl border border-stone-200 bg-white p-10 text-center">
         <h2 className="text-2xl font-semibold">No rooms available</h2>
         <p className="mt-3 text-stone-600">
-          Try different dates, increase your budget or remove the Quiet Zone filter.
+          Try different dates or remove the Quiet Zone filter.
         </p>
       </div>
     );
