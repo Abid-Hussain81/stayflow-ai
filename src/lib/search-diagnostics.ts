@@ -40,5 +40,7 @@ export function logSearchFailure(step: "catalog" | "availability" | "planner", e
       reason = "upstream HTTP " + current.statusCode;
     }
   }
-  console.error("[StayFlow]", step, reason, { target });
+  const upstream = step === "planner" && (reason.startsWith("upstream HTTP") || reason === "invalid structured output");
+  const provider = process.env.GEMINI_API_KEY?.trim() ? "Google Gemini" : "Vercel AI Gateway";
+  console.error("[StayFlow]", step, reason, upstream ? { provider } : { databaseTarget: target });
 }

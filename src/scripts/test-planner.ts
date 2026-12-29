@@ -60,6 +60,19 @@ async function main() {
   assert.equal(january.filters?.checkIn, januaryYear + "-01-12");
   assert.equal(january.filters?.checkOut, januaryYear + "-01-20");
   assert.equal(january.filters?.guests, 2);
+  const reply = await planStay({ text: "12 to 14 jan", context: { guests: 2, quietZone: true } }, signal, local);
+  assert.equal(reply.filters?.checkIn, januaryYear + "-01-12");
+  assert.equal(reply.filters?.checkOut, januaryYear + "-01-14");
+  assert.equal(reply.filters?.guests, 2);
+  assert.equal(reply.filters?.quietZone, true);
+  assert.match((await planStay({ text: "12 to 14 jan" }, signal, local)).message, /guests/);
+  let attempts = 0;
+  const recovered = await planStay(input, signal, { ...deps, extract: async () => {
+    if (++attempts === 1) throw Object.assign(new Error("unavailable"), { statusCode: 503 });
+    return intent;
+  } });
+  assert.equal(attempts, 2);
+  assert.equal(recovered.results.length, 1);
   const group = await planStay({ text: "we are 5 friends traveling to kalam for 5 days any room?" }, signal, local);
   assert.equal(group.context.guests, 5);
   assert.match(group.message, /two rooms.*check-in/);

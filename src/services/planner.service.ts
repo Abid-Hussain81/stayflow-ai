@@ -1,4 +1,5 @@
 import { generateText, Output, type LanguageModel } from "ai";
+import { setTimeout as delay } from "node:timers/promises";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import { addDays, dateFromToday, nightsBetween } from "@/lib/dates";
@@ -6,6 +7,17 @@ import { intentSchema, plannerRequest, planSchema, preferences, type Intent, typ
 import { searchHotelPolicies } from "@/services/policy.service";
 import { checkAvailability, getRoomDetails, priceRecheck, searchRooms } from "@/services/room-tools";
 import { differences } from "@/lib/room-matching";
+
+// Retry only a temporary model outage, within the original request deadline.
+async function retryUnavailable<T>(call: () => Promise<T>, signal: AbortSignal) {
+  try {
+    return await call();
+  } catch (error) {
+    if (!(error instanceof Error) || !("statusCode" in error) || error.statusCode !== 503) throw error;
+    await delay(750, undefined, { signal });
+    return call();
+  }
+}
 
 function plannerModel(): LanguageModel {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -15,25 +27,24 @@ function plannerModel(): LanguageModel {
 }
 const selection = z.object({ sources: z.array(z.number().int()), unknown: z.boolean() }).strict();
 
-// Only handle complete, plain availability questions locally. Leave any
-// additional constraints, destinations or mixed questions for Gemini.
+// Handle simple date replies locally. Leave extra preferences and mixed questions to Gemini.
 const months = "january february march april may june july august september october november december".split(" ");
 function plainAvailability(text: string, today: string): Intent | undefined {
   const question = text.toLowerCase().replace(/[?,.!]/g, " ").replace(/\s+/g, " ").trim();
   const party = /\b(one|two|three|four|five|six|seven|eight|[1-8]) (?:friends?|guests?|people|adults?)\b/.exec(question);
-  const range = /\b(\d{1,2}) ([a-z]+)\s*(?:to|[-–]| o )\s*(\d{1,2}) ([a-z]+)(?: (\d{4}))?\b/.exec(question);
-  if (!party || !range || !/\b(?:rooms?|available|stay|trip)\b/.test(question)) return;
-  const rest = question.replace(party[0], "").replace(range[0], "");
+  const range = /\b(\d{1,2})(?: ([a-z]+))?\s*(?:to|[-–]| o )\s*(\d{1,2}) ([a-z]+)(?: (\d{4}))?\b/.exec(question);
+  if (!range) return;
+  const rest = question.replace(party?.[0] ?? "", "").replace(range[0], "");
   if (rest.replace(/\b(?:we|are|planning|plaining|making|plan|plain|to|a|trip|stay|is|there|any|rooms?|available|during|from|for|please)\b/g, "").trim()) return;
   const month = (name: string) => months.findIndex(m => m === name || m.slice(0, 3) === name) + 1;
-  const start = month(range[2]), end = month(range[4]);
+  const start = month(range[2] ?? range[4]), end = month(range[4]);
   if (!start || !end || start > end) return;
   const monthDay = (m: number, day: string) => String(m).padStart(2, "0") + "-" + day.padStart(2, "0");
   const year = range[5] ?? String(Number(today.slice(0, 4)) + Number(monthDay(start, range[1]) < today.slice(5)));
   const date = (m: number, day: string) => year + "-" + monthDay(m, day);
   return {
     action: "search_rooms", dates: "explicit", checkIn: date(start, range[1]), checkOut: date(end, range[3]),
-    guests: Number(party[1]) || ["", "one", "two", "three", "four", "five", "six", "seven", "eight"].indexOf(party[1]),
+    guests: party ? Number(party[1]) || ["", "one", "two", "three", "four", "five", "six", "seven", "eight"].indexOf(party[1]) : null,
     nights: null, budget: null, currency: null, quietZone: null, amenities: null,
     roomName: null, knowledgeQuery: null, clearBudget: false,
   };
@@ -119,7 +130,9 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
     response.context = { ...prior, guests: Number(groupInquiry[1]) };
     return reply("For " + groupInquiry[1] + " guests, you’ll need at least two rooms. I can check availability at Pinecrest in the Pacific Northwest. What are your check-in and check-out dates?");
   }
-  const intent = intentSchema.parse(plainAvailability(input.text, today) ?? await deps.extract(input, today, signal));
+  const intent = intentSchema.parse(plainAvailability(input.text, today) ?? await retryUnavailable(
+    () => deps.extract(input, today, signal), signal,
+  ));
   if (intent.action === "unsupported") return reply("I can help with groups of 1–8 guests, nightly USD budgets and hotel questions.");
   if (intent.currency && !["$", "USD"].includes(intent.currency.toUpperCase())) return reply("Prices are in USD. What nightly budget should I use in US dollars?");
   if (intent.budget != null && (intent.budget < 0 || intent.budget > 100000 || !Number.isInteger(intent.budget))) {
@@ -143,7 +156,7 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
         source: "/#rooms" as const,
       })),
     ];
-    const choice = selection.parse(await deps.choose(query, facts, signal));
+    const choice = selection.parse(await retryUnavailable(() => deps.choose(query, facts, signal), signal));
     response.facts = [...new Set(choice.sources)].flatMap(i => facts[i] ? [facts[i]] : []);
     unknown = choice.unknown || !response.facts.length;
   }
