@@ -8,7 +8,6 @@ import type { BookingHoldResultDTO } from "@/types/hotel";
 
 interface BookingHoldSummaryProps {
   result: BookingHoldResultDTO;
-  onBrowse: () => void;
 }
 
 function secondsUntil(expiresAt: string) {
@@ -21,10 +20,7 @@ function formatCountdown(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
-export function BookingHoldSummary({
-  result,
-  onBrowse,
-}: BookingHoldSummaryProps) {
+export function BookingHoldSummary({ result }: BookingHoldSummaryProps) {
   const [remainingSeconds, setRemainingSeconds] = useState(
     secondsUntil(result.hold.expiresAt),
   );
@@ -54,7 +50,6 @@ export function BookingHoldSummary({
         {formatCountdown(remainingSeconds)} remaining
       </p>
       <Link
-        onClick={onBrowse}
         className="mt-4 block rounded-lg bg-emerald-950 px-3 py-2 text-center text-xs font-semibold text-white transition hover:bg-emerald-900"
         href={`/checkout?roomId=${result.hold.roomTypeId}&roomSlug=${result.roomSlug}&checkIn=${result.hold.checkIn}&checkOut=${result.hold.checkOut}&guests=${result.hold.guestsCount}&holdId=${result.hold.id}`}
       >

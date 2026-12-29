@@ -36,7 +36,7 @@ function useSession() {
   const router = useRouter();
   const urlAtSend = useRef("");
   const request = useRef("");
-  const source = useRef<"home" | "workspace" | "widget">("widget");
+  const source = useRef<"home" | "workspace">("home");
   const [reply, setReply] = useState<Plan>();
   const [offer, setOffer] = useState<Plan>();
   const [active, setActive] = useState(false);
@@ -75,7 +75,6 @@ function useSession() {
   const [draft, setDraft] = useState("");
   const [context, setContext] = useState<Plan["context"]>({});
   const [sourceUrl, setSourceUrl] = useState("");
-  const [open, setOpen] = useState(false);
   const [holds, setHolds] = useState<Record<string, BookingHoldResultDTO>>({});
   const transport = useMemo(
     () =>
@@ -142,9 +141,8 @@ function useSession() {
             request.current,
           );
         if (
-          source.current !== "widget" &&
           window.location.pathname ===
-            (source.current === "home" ? "/" : "/rooms")
+          (source.current === "home" ? "/" : "/rooms")
         ) {
           const path =
             "/rooms?" +
@@ -152,22 +150,16 @@ function useSession() {
             "&mode=ai" +
             (cheapest ? "&lowest=1" : "");
           setSourceUrl(path);
-          setOpen(false);
           if (source.current === "workspace") {
             if (path !== urlAtSend.current)
               router.push(path, { scroll: false });
           } else router.push(path);
         }
-      } else if (
-        source.current === "home" &&
-        (plan.facts.length || !plan.message.includes("?"))
-      ) {
-        setOpen(true);
       }
     },
   });
   const busy = status === "submitted" || status === "streaming";
-  function send(value = draft, origin: typeof source.current = "widget") {
+  function send(value: string, origin: typeof source.current) {
     const text = value.trim();
     if (!text || busy) return;
     request.current = text;
@@ -219,15 +211,12 @@ function useSession() {
     clearHolds,
     offer,
     sourceUrl,
-    setOffer,
     reply,
     messages,
     draft,
     setDraft,
     context,
     setContext,
-    open,
-    setOpen,
     busy,
     error,
     send,

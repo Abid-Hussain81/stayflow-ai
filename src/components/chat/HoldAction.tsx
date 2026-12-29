@@ -3,15 +3,12 @@
 import { rememberHold } from "./ConciergeProvider";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { formatStayDate } from "@/lib/dates";
 import { checkoutPath } from "@/lib/room-matching";
-import { searchQuery } from "@/lib/search";
 import {
   parseBookingHoldResult,
   type RoomAvailabilityDTO,
   type SearchFilters,
 } from "@/types/hotel";
-import type { Plan } from "@/types/planner";
 import { BookingHoldSummary } from "./BookingHoldSummary";
 import { useConcierge } from "./ConciergeProvider";
 
@@ -22,7 +19,7 @@ export function HoldAction({
   room: RoomAvailabilityDTO;
   filters: SearchFilters;
 }) {
-  const { holds, setHolds, setOpen } = useConcierge();
+  const { holds, setHolds } = useConcierge();
   const key = checkoutPath(room, filters);
   const [form, setForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,10 +67,7 @@ export function HoldAction({
       setBusy(false);
     }
   }
-  if (holds[key])
-    return (
-      <BookingHoldSummary result={holds[key]} onBrowse={() => setOpen(false)} />
-    );
+  if (holds[key]) return <BookingHoldSummary result={holds[key]} />;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
@@ -125,31 +119,5 @@ export function HoldAction({
         </p>
       )}
     </>
-  );
-}
-
-export function RoomOptionsCard({ plan }: { plan: Plan }) {
-  const { setOpen, setOffer } = useConcierge();
-  const f = plan.filters;
-  if (!f) return null;
-  const dates = formatStayDate(f.checkIn) + " – " + formatStayDate(f.checkOut);
-  return (
-    <div className="preview">
-      <p>
-        {dates} · {f.guests} {f.guests === 1 ? "guest" : "guests"}
-      </p>
-      <Link
-        href={"/rooms?" + searchQuery(f) + "&mode=ai"}
-        onClick={() => {
-          setOffer(plan);
-          setOpen(false);
-        }}
-        className="text-link"
-      >
-        {plan.results.length
-          ? "View matching rooms (" + plan.results.length + ")"
-          : "Edit search"}
-      </Link>
-    </div>
   );
 }

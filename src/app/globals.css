@@ -102,7 +102,6 @@ input:user-invalid {
 }
 .btn,
 .text-link,
-.ask,
 .mast a:where(:not(.brand)) {
   display: inline-flex;
   align-items: center;
@@ -110,8 +109,7 @@ input:user-invalid {
   font-weight: 600;
   font-size: 14px;
 }
-.btn,
-.ask {
+.btn {
   background: var(--action);
   gap: 8px;
   color: white;
@@ -120,8 +118,7 @@ input:user-invalid {
   transition: background 0.18s;
 }
 .btn:hover:enabled,
-a.btn:hover,
-.ask:hover {
+a.btn:hover {
   background: #0740b6;
 }
 .text-link {
@@ -244,7 +241,7 @@ a.btn:hover,
   .foot-credit {
     flex-direction: column;
     gap: 4px;
-    padding: 20px 0 84px;
+    padding: 20px 0;
   }
   .foot-credit span + span {
     border: 0;
@@ -256,12 +253,7 @@ a.btn:hover,
   align-items: center;
   gap: 32px;
 }
-.nav-help {
-  font-weight: 600;
-  font-size: 14px;
-}
-.menu-toggle,
-.nav-help {
+.menu-toggle {
   display: none;
 }
 .mobile-links {
@@ -272,8 +264,7 @@ a.btn:hover,
 .mobile-links .close {
   justify-self: end;
 }
-.mobile-links a,
-.mobile-links .nav-help {
+.mobile-links a {
   font: 24px var(--font-display);
   color: var(--navy);
 }
@@ -328,8 +319,7 @@ a.btn:hover,
 .finder,
 .compact,
 .listing,
-.receipt,
-.chat {
+.receipt {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--panel);
@@ -380,6 +370,40 @@ a.btn:hover,
   padding: 13px;
   border: 1px solid var(--line);
   width: 100%;
+}
+.home-answer {
+  background: var(--tint);
+  border-left: 3px solid #e7b75e;
+  border-radius: 12px;
+  color: var(--navy);
+  padding: 14px 18px;
+  margin-block: 12px;
+  font-size: 15px;
+}
+.home-answer div {
+  margin-top: 8px;
+}
+.voice-input {
+  display: contents;
+}
+.voice-input button {
+  align-self: center;
+  color: var(--navy);
+}
+.voice-input button.bg-red-600 {
+  color: white;
+}
+.voice-input span {
+  order: 5;
+  flex-basis: 100%;
+  font-size: 14px;
+}
+.prompt,
+.composer {
+  flex-wrap: wrap;
+}
+.prompt textarea {
+  min-width: 0;
 }
 .prompt textarea {
   resize: none;
@@ -505,8 +529,7 @@ a.btn:hover,
 .suite,
 .listing,
 .receipt,
-.guest-form,
-.chat {
+.guest-form {
   border: 1px solid var(--line);
   border-radius: var(--panel);
   overflow: hidden;
@@ -771,7 +794,7 @@ a.btn:hover,
   margin-bottom: 20px;
   border-radius: 18px;
   border: 1px solid #d1def3;
-  background: linear-gradient(115deg, #edf3ff, #faf8ff);
+  background: var(--tint);
   color: var(--muted);
   font-size: 14px;
 }
@@ -780,7 +803,7 @@ a.btn:hover,
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #413782;
+  color: var(--navy);
   font: 700 17px/1.5 var(--font-body);
   letter-spacing: -0.015em;
 }
@@ -792,7 +815,7 @@ a.btn:hover,
 }
 .refinement summary {
   cursor: pointer;
-  color: #413782;
+  color: var(--navy);
   font-weight: 600;
   padding-block: 4px;
 }
@@ -830,7 +853,7 @@ a.btn:hover,
   outline: 2px solid var(--action);
 }
 .refinement .composer button[type="submit"] {
-  background: #413782;
+  background: var(--action);
   padding-inline: 18px;
 }
 .refine-chips {
@@ -843,15 +866,15 @@ a.btn:hover,
   font-size: 13px;
   min-height: 34px;
   padding: 5px 12px;
-  color: #413782;
+  color: var(--navy);
   background: white;
-  border: 1px solid #d9d5ee;
+  border: 1px solid var(--line);
   border-radius: 24px;
   font-weight: 600;
 }
 .refine-chips button:hover {
-  background: #eeebff;
-  border-color: #928bc6;
+  background: #fff7e7;
+  border-color: #d8ae5b;
 }
 .workspace .listing .rate {
   font-size: 15px;
@@ -892,9 +915,9 @@ a.btn:hover,
     z-index: 2;
     width: 100%;
     border-radius: 14px;
-    background: #eeeefe;
+    background: var(--tint);
     padding: 10px 16px;
-    border: 1px solid #dad9f5;
+    border: 1px solid var(--line);
     margin-bottom: 12px;
     font-size: 15px;
   }
@@ -1136,8 +1159,7 @@ body:has(dialog[open]) {
 .sheet::backdrop {
   background: #0c234970;
 }
-.sheet-body,
-.chat {
+.sheet-body {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -1180,33 +1202,6 @@ body:has(dialog[open]) {
 .sheet footer .line {
   margin-top: 10px;
 }
-.ask {
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  z-index: 5;
-  box-shadow: 0 3px 14px #0002;
-  padding: 10px 17px;
-}
-body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
-  display: none;
-}
-.sheet.help {
-  width: min(100%, 400px);
-  height: min(calc(100dvh - 32px), 620px);
-  margin: auto 16px 16px auto;
-  border-radius: var(--panel);
-}
-.chat header {
-  background: var(--tint);
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--line);
-  gap: 6px;
-}
-.chat h2 {
-  font-size: 21px;
-  margin-right: auto;
-}
 .transcript {
   padding: 18px;
   font-size: 14px;
@@ -1222,11 +1217,7 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
   padding: 10px 14px;
   border-radius: 14px 14px 4px 14px;
 }
-.preview {
-  border-left: 2px solid var(--accent);
-  padding-left: 12px;
-  font-size: 13px;
-}
+
 .composer {
   margin: 0;
   padding: 12px 8px max(12px, env(safe-area-inset-bottom));
@@ -1333,42 +1324,8 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
   color: var(--muted);
 }
 
-.ask svg {
-  display: none;
-}
-@media (min-width: 1531px) and (max-width: 1640px) {
-  .ask {
-    right: 8px;
-    padding-inline: 10px;
-  }
-}
 .lowest {
   margin-left: 16px;
-}
-@media (max-width: 1530px) {
-  .ask {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    right: 6px;
-    padding: 0;
-  }
-  .ask span {
-    display: none;
-  }
-  .ask svg {
-    display: block;
-  }
-}
-@media (max-width: 1349px) {
-  .ask {
-    display: none;
-  }
-  .nav-help {
-    display: inline-flex;
-    align-items: center;
-  }
 }
 @media (max-width: 1170px) {
   .suite-list {
@@ -1504,8 +1461,14 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
     font-size: 14px;
   }
   .prompt {
-    flex-direction: column;
+    flex-direction: row;
     gap: 10px;
+  }
+  .prompt textarea {
+    flex: 1 0 100%;
+  }
+  .prompt .btn {
+    flex: 1;
   }
   .examples {
     gap: 0 10px;
@@ -1560,11 +1523,7 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
   .checkout {
     padding-block: 24px 72px;
   }
-  .sheet.help {
-    margin: 0;
-    height: 100dvh;
-    width: 100%;
-  }
+
   .sheet footer {
     padding: 14px;
   }
@@ -1683,7 +1642,7 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
     padding-block: 8px;
   }
 }
-.sheet:not(.help) {
+.sheet {
   border-radius: 24px 0 0 24px;
 }
 .sheet .photo {
@@ -1718,7 +1677,7 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
   border-radius: var(--panel);
 }
 @media (max-width: 768px) {
-  .sheet:not(.help) {
+  .sheet {
     border-radius: 0;
   }
   .finder .bar {
@@ -1731,9 +1690,6 @@ body:has(.workspace:not([style*="display: none"])) :is(.ask, .nav-help) {
   .finder .guest-field svg {
     left: 8px;
     width: 16px;
-  }
-  .chat header {
-    padding: 8px 12px;
   }
 }
 @media (max-width: 360px) {

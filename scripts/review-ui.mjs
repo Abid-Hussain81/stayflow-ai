@@ -35,7 +35,17 @@ assert.ok(
       });
       const pageErrors = [];
       p.on("pageerror", (e) => pageErrors.push(e.message.slice(0, 120)));
+      const noWidget = async () =>
+        assert.equal(
+          await p
+            .locator(
+              '.ask,.nav-help,.sheet.help,.chat,aside:not(.receipt),[aria-label="Ask Pinecrest"]',
+            )
+            .count(),
+          0,
+        );
       const shot = async (name) => {
+        await noWidget();
         await p.evaluate(() => document.fonts.ready);
         await p.evaluate(async () => {
           await Promise.all(
@@ -104,32 +114,45 @@ assert.ok(
         const body = r.request().postDataJSON();
         requests.push(body);
         const answer =
-          body.text === "Under $1 per night"
+          body.text === "When can I check in?"
             ? {
-                ...plan,
-                context: { ...filters, maxPrice: 1 },
-                filters: { ...filters, maxPrice: 1 },
+                message: "Here’s what Pinecrest confirms.",
+                context: {},
                 results: [],
-                message: "No rooms are available for this stay.",
+                facts: [
+                  {
+                    title: "Check-in and late checkout",
+                    source: "/#hotel-policies",
+                    content: "Check-in begins at 3:00 PM.",
+                  },
+                ],
               }
-            : body.text === "Under $200 per night"
+            : body.text === "Under $1 per night"
               ? {
                   ...plan,
-                  filters: refinedFilters,
-                  context: refinedFilters,
-                  results: refinedRooms.map((room) => ({
-                    room,
-                    differences: [],
-                  })),
+                  context: { ...filters, maxPrice: 1 },
+                  filters: { ...filters, maxPrice: 1 },
+                  results: [],
+                  message: "No rooms are available for this stay.",
                 }
-              : body.text === "Another weekend"
+              : body.text === "Under $200 per night"
                 ? {
-                    message: "Which dates would you like?",
-                    context: filters,
-                    results: [],
-                    facts: [],
+                    ...plan,
+                    filters: refinedFilters,
+                    context: refinedFilters,
+                    results: refinedRooms.map((room) => ({
+                      room,
+                      differences: [],
+                    })),
                   }
-                : plan;
+                : body.text === "Another weekend"
+                  ? {
+                      message: "Which dates would you like?",
+                      context: filters,
+                      results: [],
+                      facts: [],
+                    }
+                  : plan;
         return r.fulfill({
           headers: {
             "content-type": "text/event-stream",
@@ -158,15 +181,9 @@ assert.ok(
         quality: 85,
         fullPage: true,
       });
-      if (width === 390)
+      if (width === 390) {
         await p.getByRole("button", { name: "Open navigation" }).click();
-      if (width === 1440 || width === 390) {
-        await p
-          .getByRole("button", { name: "Ask Pinecrest", exact: true })
-          .click();
-        await p
-          .getByRole("button", { name: "Start voice recording" })
-          .waitFor();
+        await noWidget();
         await p.keyboard.press("Escape");
       }
       await p.getByRole("tab", { name: "Search rooms" }).click();
@@ -198,6 +215,18 @@ assert.ok(
       await p.getByRole("tab", { name: "Plan with AI" }).click();
 
       await shot("prompt");
+      await p.getByRole("button", { name: "Start voice recording" }).waitFor();
+      for (const [question, answer] of [
+        ["When can I check in?", "3:00 PM"],
+        ["Another weekend", "Which dates"],
+      ]) {
+        await p.fill("#stay-prompt", question);
+        await p.press("#stay-prompt", "Enter");
+        await p.locator(".home-answer").filter({ hasText: answer }).waitFor();
+        await noWidget();
+        assert.equal(await p.locator("dialog[open]").count(), 0);
+        assert.equal(new URL(p.url()).pathname, "/");
+      }
       const prompt =
         "Two adults, Jan 8–10 " + year + ", quiet room under $250/night";
       await p.fill("#stay-prompt", prompt);
@@ -260,6 +289,9 @@ assert.ok(
       assert.ok(box && box.y + box.height <= p.viewportSize().height);
       assert.equal(await p.locator(".transcript .preview").count(), 0);
       await p.locator(".refine-history summary").click();
+      assert.ok(
+        (await p.locator(".transcript").innerText()).includes("3:00 PM"),
+      );
       assert.equal(
         await p.locator(".transcript .preview,.transcript .listing").count(),
         0,
@@ -296,6 +328,8 @@ assert.ok(
         assert.equal(new URL(p.url()).searchParams.get(key), String(value));
       assert.equal(await p.locator(".listing").count(), refinedRooms.length);
       await p.evaluate(() => window.scrollTo(0, 0));
+      assert.equal(refinedRooms.length, 1);
+      assert.equal(refinedRooms[0].totalPriceCents, 37000);
       await shot("refined");
       await p.goBack();
       await p.waitForURL(/maxPrice=250/);
@@ -409,6 +443,6 @@ assert.ok(
 })()
   .then(() => process.exit(0))
   .catch((e) => {
-    console.error(e.message);
+    console.error(e.stack);
     process.exit(1);
   });

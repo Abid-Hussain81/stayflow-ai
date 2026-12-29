@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import type { SearchFilters } from "@/types/hotel";
 import { useConcierge } from "../chat/ConciergeProvider";
-import { Composer } from "../chat/ConciergeWidget";
+import { Composer } from "../chat/Composer";
 import { Conversation } from "../chat/Conversation";
 import { HotelIcon } from "../HotelIcon";
 
@@ -99,7 +99,7 @@ export function RefinementPanel({
           )}
         </div>
         <div className="refine-controls">
-          <Composer workspace />
+          <Composer />
           <div className="refine-chips">
             {suggestions.map((text) => (
               <button
@@ -115,7 +115,7 @@ export function RefinementPanel({
         {!!messages.length && (
           <details className="refine-history">
             <summary>Conversation history</summary>
-            <Conversation history />
+            <Conversation />
           </details>
         )}
       </section>

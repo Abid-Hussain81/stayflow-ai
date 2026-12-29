@@ -1,7 +1,6 @@
 "use client";
 
 import { Sheet } from "../Sheet";
-import { usePathname } from "next/navigation";
 import { HotelBrand } from "./HotelBrand";
 import Link from "next/link";
 import { useConcierge } from "../chat/ConciergeProvider";
@@ -11,8 +10,7 @@ import { useState } from "react";
 
 export function Navbar() {
   const [menu, setMenu] = useState(false);
-  const path = usePathname();
-  const { active, context, clearHolds, setOpen } = useConcierge();
+  const { active, context, clearHolds } = useConcierge();
   const parsed = preferences.safeParse(context);
   const rooms = parsed.success
     ? "/rooms?" + searchQuery(parsed.data)
@@ -61,11 +59,6 @@ export function Navbar() {
         <div className="links">
           <Link href={rooms}>Rooms &amp; suites</Link>
           <Link href="/#hotel-policies">Plan your visit</Link>
-          {!path.startsWith("/checkout") && (
-            <button className="nav-help" onClick={() => setOpen(true)}>
-              Ask Pinecrest
-            </button>
-          )}
         </div>
         <Link className="btn" href="/#room-search">
           Book your stay
@@ -96,17 +89,6 @@ export function Navbar() {
               <Link href="/#hotel-policies" onClick={() => setMenu(false)}>
                 Plan your visit
               </Link>
-              {!path.startsWith("/checkout") && (
-                <button
-                  className="nav-help"
-                  onClick={() => {
-                    setMenu(false);
-                    setOpen(true);
-                  }}
-                >
-                  Ask Pinecrest
-                </button>
-              )}
             </div>
           </Sheet>
         )}

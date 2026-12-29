@@ -38,7 +38,7 @@ function RoomSearchContent({
   filters: SearchFilters;
   routerPush: (path: string) => void;
 }) {
-  const { offer, holds, setContext, setOpen, busy } = useConcierge();
+  const { offer, holds, setContext, busy } = useConcierge();
   const query = searchQuery(filters).toString();
   const match =
     ai && offer?.filters && searchQuery(offer.filters).toString() === query
@@ -48,8 +48,7 @@ function RoomSearchContent({
   const [attempt, retry] = useState(0);
   useEffect(() => {
     setContext(filters);
-    setOpen(false);
-  }, [filters, setContext, setOpen]);
+  }, [filters, setContext]);
   const [draftFilters, setDraftFilters] = useState(filters);
   const [rooms, setRooms] = useState<RoomAvailabilityDTO[]>([]);
   const [loaded, setLoaded] = useState("");

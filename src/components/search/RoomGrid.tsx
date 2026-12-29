@@ -9,7 +9,7 @@ import type { Plan } from "@/types/planner";
 import { policies } from "@/data/policies";
 import { Sheet } from "../Sheet";
 
-import { HoldAction } from "../chat/RoomOptionsCard";
+import { HoldAction } from "../chat/HoldAction";
 import { Photo, RoomCard } from "./RoomCard";
 
 export function RoomGrid({

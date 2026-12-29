@@ -4,6 +4,8 @@ import { HotelIcon } from "@/components/HotelIcon";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ClassicSearchBar } from "./ClassicSearchBar";
 import { useConcierge } from "@/components/chat/ConciergeProvider";
+import Link from "next/link";
+import { VoiceInput } from "../chat/Composer";
 import { Suggestions } from "@/components/chat/Conversation";
 import { addDays } from "@/lib/dates";
 import { readSearch } from "@/lib/search";
@@ -77,12 +79,9 @@ export function RoomFinder() {
           }}
         >
           <div className="line">
-            <label htmlFor="stay-prompt" aria-live="polite">
-              {reply &&
-              !reply.filters &&
-              !reply.facts.length &&
-              reply.message.includes("?")
-                ? reply.message
+            <label htmlFor="stay-prompt">
+              {reply && !reply.filters
+                ? "Ask a follow-up or describe your stay"
                 : "What would make your stay special?"}
             </label>
             {!!messages.length && (
@@ -117,10 +116,24 @@ export function RoomFinder() {
               required
               placeholder="Two adults, Jan 8–10, somewhere quiet under $250 a night."
             />
+            {ai && <VoiceInput />}
             <button className="btn" disabled={busy || !draft.trim()}>
               <span role="status">{busy ? "Planning…" : "Find my stay"}</span>
             </button>
           </div>
+          {!busy && !error && reply && !reply.filters && (
+            <div className="home-answer" role="status">
+              <p>{reply.message}</p>
+              {reply.facts.map((fact) => (
+                <div key={fact.title}>
+                  <Link href={fact.source} className="underline font-semibold">
+                    {fact.title} ↗
+                  </Link>
+                  <p>{fact.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
           {error ? (
             <p role="alert">
               Planning is unavailable.{" "}

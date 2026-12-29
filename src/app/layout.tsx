@@ -5,7 +5,6 @@ import type { Metadata } from "next";
 import { DM_Sans, Lora } from "next/font/google";
 
 import { ConciergeProvider } from "@/components/chat/ConciergeProvider";
-import { ConciergeWidget } from "@/components/chat/ConciergeWidget";
 import { Navbar } from "@/components/layout/Navbar";
 import "./globals.css";
 
@@ -48,11 +47,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </div>
               <div className="foot-credit">
                 <span>© Pinecrest Boutique Hotel</span>
-                <span>Powered by <strong>StayFlow AI</strong></span>
+                <span>
+                  Powered by <strong>StayFlow AI</strong>
+                </span>
               </div>
             </div>
           </footer>
-          <ConciergeWidget />
         </ConciergeProvider>
       </body>
     </html>
