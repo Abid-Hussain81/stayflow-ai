@@ -11,7 +11,7 @@ import { addDays } from "@/lib/dates";
 import { readSearch } from "@/lib/search";
 
 export function RoomFinder() {
-  const [ai, setAi] = useState(false);
+  const [ai, setAi] = useState(true);
   const {
     context,
     setContext,

@@ -174,7 +174,9 @@ assert.ok(
         });
       });
       await p.goto(origin);
-      await p.locator(".finder select").waitFor();
+      await p.locator("#stay-prompt").waitFor();
+      const aiTab = p.getByRole("tab", { name: "Plan with AI" });
+      assert.equal(await aiTab.getAttribute("aria-selected"), "true");
       await shot("home");
       await p.screenshot({
         path: "review/v3/after/" + width + "-full.jpg",
@@ -209,6 +211,9 @@ assert.ok(
       );
       await p.keyboard.press("Escape");
       await p.locator(".finder select").selectOption("3");
+      await aiTab.click();
+      await p.getByRole("tab", { name: "Search rooms" }).click();
+      assert.equal(await p.locator(".finder select").inputValue(), "3");
       await p.locator(".finder .bar .btn").click();
       await p.waitForURL(/guests=3/);
       await p.goBack();
