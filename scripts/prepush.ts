@@ -10,6 +10,7 @@ const file = ".env.supabase.local";
 class SetupError extends Error {}
 let step = "configuration";
 
+
 function pooler(template: string, password: string, port: number) {
   const match = /^postgres(?:ql)?:\/\/(postgres\.[a-z0-9]+)(?::[^@]*)?@([a-z0-9-]+\.pooler\.supabase\.com):(\d+)\/postgres(?:\?.*)?$/.exec(template.trim());
   if (!match || Number(match[3]) !== port) {
