@@ -1,0 +1,7 @@
+.env*
+.impeccable/
+*.pem
+*.log
+*.dump
+*.backup
+autonomous-hotel-concierge-blueprint-v2.md
