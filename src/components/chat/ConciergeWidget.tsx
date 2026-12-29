@@ -45,21 +45,43 @@ export function ConciergeWidget() {
   );
 }
 
-export function ChatPanel({
-  workspace = false,
-  close,
-  onClassic,
-}: {
-  workspace?: boolean;
-  close?: () => void;
-  onClassic?: () => void;
-}) {
+function ChatPanel({ close }: { close: () => void }) {
+  const { busy: isResponding, reset } = useConcierge();
+  return (
+    <section className="chat">
+      <header className="line">
+        <h2>Ask Pinecrest</h2>
+        <button
+          type="button"
+          className="text-link"
+          disabled={isResponding}
+          onClick={reset}
+        >
+          Reset
+        </button>
+        {close && (
+          <button
+            type="button"
+            aria-label="Close concierge"
+            className="close"
+            onClick={close}
+          >
+            ×
+          </button>
+        )}
+      </header>
+      <Conversation />
+      <Composer />
+    </section>
+  );
+}
+
+export function Composer({ workspace = false }: { workspace?: boolean }) {
   const {
     draft: input,
     setDraft: setInput,
     busy: isResponding,
     send,
-    reset,
   } = useConcierge();
   const [isRecording, setIsRecording] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -155,29 +177,7 @@ export function ChatPanel({
   }
 
   return (
-    <section className="chat">
-      <header className="line">
-        <h2>{workspace ? "Your concierge" : "Ask Pinecrest"}</h2>
-        <button
-          type="button"
-          className="text-link"
-          disabled={isResponding}
-          onClick={reset}
-        >
-          Reset
-        </button>
-        {close && (
-          <button
-            type="button"
-            aria-label="Close concierge"
-            className="close"
-            onClick={close}
-          >
-            ×
-          </button>
-        )}
-      </header>
-      <Conversation onClassic={onClassic} />
+    <>
       {voiceError && (
         <p role="alert" className="px-4 py-2 text-xs text-red-700">
           {voiceError}
@@ -220,7 +220,9 @@ export function ChatPanel({
           maxLength={1200}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Ask about your stay..."
+          placeholder={
+            workspace ? "Ask a follow-up…" : "Ask about your stay..."
+          }
         />
         <button
           className="rounded-md bg-emerald-950 px-4 text-sm font-semibold text-white disabled:opacity-50"
@@ -230,6 +232,6 @@ export function ChatPanel({
           Send
         </button>
       </form>
-    </section>
+    </>
   );
 }

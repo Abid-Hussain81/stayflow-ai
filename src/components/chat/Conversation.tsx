@@ -5,14 +5,11 @@ import { useEffect, useRef } from "react";
 import { useConcierge } from "./ConciergeProvider";
 import { RoomOptionsCard } from "./RoomOptionsCard";
 
-export function Suggestions({ refine = false }: { refine?: boolean }) {
+export function Suggestions() {
   const { setDraft } = useConcierge();
   return (
     <div className="examples">
-      {(refine
-        ? ["Show me a cheaper room", "Only quiet rooms"]
-        : ["A quiet weekend for two", "A room with a balcony"]
-      ).map((prompt) => (
+      {["A quiet weekend for two", "A room with a balcony"].map((prompt) => (
         <button
           key={prompt}
           type="button"
@@ -32,7 +29,7 @@ export function Suggestions({ refine = false }: { refine?: boolean }) {
   );
 }
 
-export function Conversation({ onClassic }: { onClassic?: () => void }) {
+export function Conversation({ history = false }: { history?: boolean }) {
   const { messages, busy, error, retry, setOpen } = useConcierge();
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -67,7 +64,7 @@ export function Conversation({ onClassic }: { onClassic?: () => void }) {
             return (
               <div key={i} className="space-y-3">
                 <p>{plan.message}</p>
-                {!onClassic && plan.filters && <RoomOptionsCard plan={plan} />}
+                {!history && plan.filters && <RoomOptionsCard plan={plan} />}
                 {plan.facts.map((fact) => (
                   <article key={fact.title} className="border-l pl-3">
                     <Link
@@ -85,15 +82,12 @@ export function Conversation({ onClassic }: { onClassic?: () => void }) {
           })}
         </div>
       ))}
-      {onClassic && messages.length > 0 && !busy && !error && (
-        <Suggestions refine />
-      )}
-      {busy && (
+      {!history && busy && (
         <p role="status" className="animate-pulse text-emerald-900">
           Checking your request…
         </p>
       )}
-      {error && (
+      {!history && error && (
         <div role="alert" className="rounded-md bg-amber-50 p-3 text-amber-950">
           <p>
             {process.env.NODE_ENV === "development" &&
@@ -107,15 +101,9 @@ export function Conversation({ onClassic }: { onClassic?: () => void }) {
             <button type="button" onClick={retry}>
               Retry
             </button>
-            {onClassic ? (
-              <button type="button" onClick={onClassic}>
-                Use classic search
-              </button>
-            ) : (
-              <Link href="/rooms" onClick={() => setOpen(false)}>
-                Search rooms
-              </Link>
-            )}
+            <Link href="/rooms" onClick={() => setOpen(false)}>
+              Search rooms
+            </Link>
           </div>
         </div>
       )}

@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useConcierge } from "../chat/ConciergeProvider";
-import { ChatPanel } from "../chat/ConciergeWidget";
+import { RefinementPanel } from "./RefinementPanel";
 import { Sheet } from "../Sheet";
 import { formatStayDate, nightsBetween } from "@/lib/dates";
 import { ClassicSearchBar } from "@/components/search/ClassicSearchBar";
@@ -12,13 +12,6 @@ import { RoomGrid } from "@/components/search/RoomGrid";
 import { checkoutPath } from "@/lib/room-matching";
 import { readSearch, searchQuery } from "@/lib/search";
 import type { RoomAvailabilityDTO, SearchFilters } from "@/types/hotel";
-
-const desktop = "(min-width:769px)";
-function subscribe(listener: () => void) {
-  const media = window.matchMedia(desktop);
-  media.addEventListener("change", listener);
-  return () => media.removeEventListener("change", listener);
-}
 
 export function RoomSearchExperience() {
   const router = useRouter();
@@ -51,14 +44,7 @@ function RoomSearchContent({
     ai && offer?.filters && searchQuery(offer.filters).toString() === query
       ? offer.results
       : undefined;
-  const wide = useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(desktop).matches,
-    () => false,
-  );
   const [editing, edit] = useState(false);
-  const [sheetFor, show] = useState<typeof offer | null>(null);
-  const sheet = sheetFor === offer;
   const [attempt, retry] = useState(0);
   useEffect(() => {
     setContext(filters);
@@ -148,7 +134,6 @@ function RoomSearchContent({
     if (lowest) params.set("lowest", "1");
     routerPush("/checkout?" + params + (ai ? "&mode=ai" : ""));
   }
-  const returnClassic = () => routerPush(classic);
   function openEditor() {
     setDraftFilters(filters);
     edit(true);
@@ -209,12 +194,8 @@ function RoomSearchContent({
         >
           Edit search
         </button>
-        {ai && (
-          <button className="btn refine" onClick={() => show(offer)}>
-            Refine with concierge
-          </button>
-        )}
       </div>
+      {ai && <RefinementPanel filters={filters} lowest={lowest} />}
       {editing && (
         <Sheet label="Edit search" variant="editor" close={() => edit(false)}>
           <header className="line">
@@ -236,24 +217,6 @@ function RoomSearchContent({
         </Sheet>
       )}
       <div className="columns" aria-busy={ai && busy}>
-        {ai && wide && (
-          <aside className="side">
-            <ChatPanel workspace onClassic={returnClassic} />
-          </aside>
-        )}
-        {ai && !wide && sheet && (
-          <Sheet
-            variant="refinement"
-            label="Refine with concierge"
-            close={() => show(null)}
-          >
-            <ChatPanel
-              workspace
-              close={() => show(null)}
-              onClassic={returnClassic}
-            />
-          </Sheet>
-        )}
         {!match && isLoading ? (
           <div className="loading" role="status">
             Checking availability…

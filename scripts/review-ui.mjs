@@ -55,7 +55,7 @@ assert.ok(
         await p.screenshot({
           path: "review/v3/after/" + width + "-" + name + ".jpg",
           quality: 86,
-          fullPage: false,
+          fullPage: ["ai", "refined", "expanded-ai"].includes(name),
         });
       };
       const now = new Date();
@@ -79,21 +79,65 @@ assert.ok(
       ).rooms;
       assert.ok(rooms.length);
       const plan = {
-        message: "Here are the rooms available for your stay.",
+        message: "These rooms match your stay, lowest total first.",
         context: filters,
         filters,
         results: rooms.map((room) => ({ room, differences: [] })),
         facts: [],
       };
-      await p.route("**/api/chat", (r) =>
-        r.fulfill({
+      // Simulate model decisions only. Prices and availability come from the local API.
+      const refinedFilters = { ...filters, maxPrice: 200 };
+      const refinedRooms = (
+        await (
+          await p.request.get(
+            origin +
+              "/api" +
+              path
+                .replace("rooms?", "rooms/search?")
+                .replace("maxPrice=250", "maxPrice=200"),
+          )
+        ).json()
+      ).rooms;
+      assert.ok(refinedRooms.length && refinedRooms.length < rooms.length);
+      const requests = [];
+      await p.route("**/api/chat", (r) => {
+        const body = r.request().postDataJSON();
+        requests.push(body);
+        const answer =
+          body.text === "Under $1 per night"
+            ? {
+                ...plan,
+                context: { ...filters, maxPrice: 1 },
+                filters: { ...filters, maxPrice: 1 },
+                results: [],
+                message: "No rooms are available for this stay.",
+              }
+            : body.text === "Under $200 per night"
+              ? {
+                  ...plan,
+                  filters: refinedFilters,
+                  context: refinedFilters,
+                  results: refinedRooms.map((room) => ({
+                    room,
+                    differences: [],
+                  })),
+                }
+              : body.text === "Another weekend"
+                ? {
+                    message: "Which dates would you like?",
+                    context: filters,
+                    results: [],
+                    facts: [],
+                  }
+                : plan;
+        return r.fulfill({
           headers: {
             "content-type": "text/event-stream",
             "x-vercel-ai-ui-message-stream": "v1",
           },
           body: [
             { type: "start", messageId: String(Date.now()) },
-            { type: "data-plan", data: plan },
+            { type: "data-plan", data: answer },
             { type: "finish" },
             "[DONE]",
           ]
@@ -104,8 +148,8 @@ assert.ok(
                 "\n\n",
             )
             .join(""),
-        }),
-      );
+        });
+      });
       await p.goto(origin);
       await p.locator(".finder select").waitFor();
       await shot("home");
@@ -177,7 +221,7 @@ assert.ok(
       await shot("ai");
       const top = (await p.locator(".listing").first().boundingBox()).y;
       console.log(width, "listing top", top);
-      if (width === 1440) assert.ok(top <= 270);
+      if (width === 1440) assert.ok(top <= 445);
       assert.equal(await p.locator(".listing").count(), rooms.length);
       const money = (c) =>
         new Intl.NumberFormat("en-US", {
@@ -193,20 +237,79 @@ assert.ok(
             .innerText(),
           money(room.totalPriceCents),
         );
+      assert.equal(
+        await p.locator(".side,.sheet.refinement,.preview").count(),
+        0,
+      );
+      assert.equal(await p.locator(".refinement").isVisible(), width > 768);
+      assert.ok(
+        await p
+          .locator(".listing")
+          .first()
+          .evaluate(
+            (el) => el.clientWidth >= el.closest("main").clientWidth - 5,
+          ),
+      );
       if (width <= 768) {
         await p.locator(".refine").click();
-        await shot("sheet");
+        await p.evaluate(() => window.scrollTo(0, 0));
+        await shot("expanded-ai");
       }
       const send = p.getByRole("button", { name: "Send", exact: true });
       const box = await send.boundingBox();
       assert.ok(box && box.y + box.height <= p.viewportSize().height);
       assert.equal(await p.locator(".transcript .preview").count(), 0);
-      await p.fill(".composer input", "Show me a cheaper room");
+      await p.locator(".refine-history summary").click();
+      assert.equal(
+        await p.locator(".transcript .preview,.transcript .listing").count(),
+        0,
+      );
+      await p.locator(".refine-history summary").click();
+      if (width === 1440) {
+        await p.route(
+          "**/api/chat",
+          (r) => r.fulfill({ status: 503, json: {} }),
+          { times: 1 },
+        );
+        await p.fill(".composer input", "Another weekend");
+        await send.click();
+        await p.locator(".refinement").getByText("Retry").click();
+        await p.getByText("Which dates would you like?").first().waitFor();
+        assert.equal(await p.locator(".listing").count(), rooms.length);
+      }
+      if (width === 1440) {
+        await p.fill(".composer input", "Under $1 per night");
+        await send.click();
+        await p.waitForURL(/maxPrice=1&/);
+        await p.locator(".empty").waitFor();
+        assert.equal(await p.locator(".listing").count(), 0);
+        await p.goBack();
+        await p.waitForURL(/maxPrice=250/);
+        await p.waitForSelector(".listing");
+      }
+      await p.fill(".composer input", "Under $200 per night");
       await send.click();
+      await p.waitForURL(/maxPrice=200/);
+      for (const [key, value] of Object.entries(filters))
+        assert.equal(requests.at(-1).context[key], value);
+      for (const [key, value] of Object.entries(refinedFilters))
+        assert.equal(new URL(p.url()).searchParams.get(key), String(value));
+      assert.equal(await p.locator(".listing").count(), refinedRooms.length);
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await shot("refined");
+      await p.goBack();
+      await p.waitForURL(/maxPrice=250/);
+      await p.waitForFunction(
+        (n) => document.querySelectorAll(".listing").length === n,
+        rooms.length,
+      );
+      if (width <= 768 && !(await send.isVisible()))
+        await p.locator(".refine").click();
+      await p.getByRole("button", { name: "Cheapest room" }).click();
       await p.waitForFunction(
         () =>
           document.querySelectorAll(".listing").length === 1 &&
-          !document.querySelector(".refinement"),
+          !document.querySelector(".side,.sheet.refinement"),
       );
       assert.equal(
         await p.locator(".listing .rate strong").innerText(),

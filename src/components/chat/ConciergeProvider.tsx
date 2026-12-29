@@ -34,6 +34,7 @@ type Message = UIMessage<unknown, { plan: Plan }>;
 
 function useSession() {
   const router = useRouter();
+  const urlAtSend = useRef("");
   const request = useRef("");
   const source = useRef<"home" | "workspace" | "widget">("widget");
   const [reply, setReply] = useState<Plan>();
@@ -123,6 +124,11 @@ function useSession() {
     transport,
     onData(part) {
       if (part.type !== "data-plan") return;
+      if (
+        source.current === "workspace" &&
+        urlAtSend.current !== window.location.pathname + window.location.search
+      )
+        return;
       const plan = planSchema.parse(part.data);
       if (source.current === "home") setDraft("");
       setContext(plan.context);
@@ -148,9 +154,8 @@ function useSession() {
           setSourceUrl(path);
           setOpen(false);
           if (source.current === "workspace") {
-            if (path !== window.location.pathname + window.location.search)
+            if (path !== urlAtSend.current)
               router.push(path, { scroll: false });
-            window.scrollTo(0, 0);
           } else router.push(path);
         }
       } else if (
@@ -168,6 +173,7 @@ function useSession() {
     request.current = text;
     source.current = origin;
     const url = window.location.pathname + window.location.search;
+    urlAtSend.current = url;
     const usePage = window.location.pathname === "/rooms" && sourceUrl !== url;
     const filters = usePage
       ? readSearch(new URLSearchParams(window.location.search))
@@ -212,6 +218,7 @@ function useSession() {
     active,
     clearHolds,
     offer,
+    sourceUrl,
     setOffer,
     reply,
     messages,
