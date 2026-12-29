@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { dateFromToday, nightsBetween } from "@/lib/dates";
 import { db } from "@/db";
@@ -16,6 +16,7 @@ export interface AvailabilityParams {
 
 export interface RoomHoldInput {
   roomTypeId: string;
+  expectedTotalCents: number;
   specialRequests?: string;
   guestName: string;
   guestEmail: string;
@@ -180,6 +181,10 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
       throw new Error("ROOM_UNAVAILABLE_OR_HELD");
     }
 
+    if (room.nightlyRateCents * nights !== input.expectedTotalCents) {
+      throw new Error("PRICE_CHANGED");
+    }
+
     const expiresAt = new Date(
       Date.now() + ROOM_HOLD_DURATION_MINUTES * 60 * 1000,
     );
@@ -240,29 +245,13 @@ export async function getRoomHold(holdId: string, ownerHash: string) {
   };
 }
 
-export async function confirmRoomHold(
-  holdId: string, ownerHash: string, specialRequests?: string,
-) {
-  const [confirmed] = await db
-    .update(bookings)
-    .set({
-      status: "CONFIRMED",
-      expiresAt: null,
-      specialRequests: specialRequests === undefined ? undefined : specialRequests.trim() || null,
-    })
-    .where(ownedHold(holdId, ownerHash))
-    .returning({ id: bookings.id, status: bookings.status });
-
-  if (!confirmed) throw new Error("ROOM_HOLD_EXPIRED_OR_NOT_FOUND");
-  return confirmed;
-}
-
 export async function resetActiveHolds(ownerHash: string) {
   return db
     .update(bookings)
     .set({ status: "CANCELLED" })
     .where(and(
       eq(bookings.ownerHash, ownerHash),
+      isNull(bookings.stripeSessionId),
       eq(bookings.status, "HOLD"),
       gt(bookings.expiresAt, sql`NOW()`),
     ))

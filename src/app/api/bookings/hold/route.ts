@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       );
     }
 
-    console.error("Room hold lookup failed", error);
+    console.error("Room hold lookup failed");
     return NextResponse.json(
       { error: "ROOM_HOLD_LOOKUP_FAILED" },
       { status: 500 },

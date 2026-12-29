@@ -45,10 +45,12 @@ export interface SearchFilters {
   guests: number;
   quietZone: boolean;
   maxPrice?: number;
+  amenities?: string[];
 }
 
 export const holdInputSchema = z.object({
   roomTypeId: z.string().uuid(),
+  expectedTotalCents: z.number().int().nonnegative(),
   guestName: z.string().trim().min(1).max(120),
   guestEmail: z.string().trim().email().max(254),
   specialRequests: z.string().trim().max(1000).optional(),
@@ -58,19 +60,19 @@ export const holdInputSchema = z.object({
 });
 
 export const roomAvailabilitySchema = z.object({
-  id: z.string(),
+  id: z.uuid(),
   slug: z.string(),
   name: z.string(),
   description: z.string(),
   totalUnits: z.number(),
-  nightlyRateCents: z.number(),
-  maxGuests: z.number(),
+  nightlyRateCents: z.number().int().nonnegative(),
+  maxGuests: z.number().int().positive(),
   isQuietZone: z.boolean(),
   amenities: z.array(z.string()),
   imageUrl: z.string(),
-  availableNow: z.number(),
-  nights: z.number(),
-  totalPriceCents: z.number(),
+  availableNow: z.number().int().positive(),
+  nights: z.number().int().positive().max(365),
+  totalPriceCents: z.number().int().nonnegative(),
 });
 
 export const bookingHoldSchema = z.object({

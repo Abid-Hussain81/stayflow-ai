@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
-import { BookingConfirmed } from "@/components/checkout/BookingConfirmed";
 import { CheckoutSummary } from "@/components/checkout/CheckoutSummary";
 import { HoldCountdown } from "@/components/checkout/HoldCountdown";
+import { formatCurrency } from "@/lib/format";
 import { nightsBetween } from "@/lib/dates";
 import {
   parseBookingHoldResult,
@@ -21,6 +21,7 @@ interface CheckoutParams {
   checkOut: string;
   guests: number;
   holdId: string;
+  quotedTotal: string | null;
 }
 
 function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
@@ -33,6 +34,7 @@ function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
       4,
       Math.max(1, Number(searchParams.get("guests") ?? 2) || 2),
     ),
+    quotedTotal: searchParams.get("quotedTotal"),
     holdId: searchParams.get("holdId") ?? "",
   };
 }
@@ -61,6 +63,7 @@ export function CheckoutExperience() {
 }
 
 function CheckoutContent({ params }: { params: CheckoutParams }) {
+  const searchCancelled = useSearchParams().get("cancelled") === "1";
   const [room, setRoom] = useState<RoomAvailabilityDTO | null>(null);
   const [holdResult, setHoldResult] =
     useState<BookingHoldResultDTO | null>(null);
@@ -73,10 +76,9 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
   const [isConfirming, setIsConfirming] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [holdError, setHoldError] = useState<string | null>(null);
+  const [priceChanged, setPriceChanged] = useState(false);
   const [holdConflict, setHoldConflict] = useState(false);
-  const [confirmedBookingId, setConfirmedBookingId] = useState<string | null>(
-    null,
-  );
+
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,6 +112,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           checkOut: params.checkOut,
           guests: String(params.guests),
         });
+        if (params.roomId) query.set("roomId", params.roomId);
         const response = await fetch(`/api/rooms/search?${query.toString()}`, {
           signal: controller.signal,
         });
@@ -129,6 +132,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           setLoadError("This room is no longer available for your stay. Please choose another room.");
           return;
         }
+        setPriceChanged(params.quotedTotal !== null && Number(params.quotedTotal) !== availableRoom.totalPriceCents);
         setRoom(availableRoom);
       } catch (fetchError: unknown) {
         if (
@@ -162,7 +166,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!room || expired) {
+    if (!room || expired || priceChanged) {
       return;
     }
 
@@ -172,25 +176,22 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
     if (holdResult) {
       setIsConfirming(true);
       try {
-        const response = await fetch("/api/bookings/confirm", {
+        const response = await fetch("/api/stripe/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ holdId: holdResult.hold.id, specialRequests }),
         });
         const data = (await response.json()) as {
-          booking?: { id: string };
-          error?: string;
+          url?: string;
         };
-
-        if (!response.ok || !data.booking) {
-          throw new Error(
-            data.error === "ROOM_HOLD_EXPIRED_OR_NOT_FOUND"
-              ? "This hold expired. Return to room search and try again."
-              : "Unable to confirm the booking.",
-          );
+        if (!response.ok || !data.url) {
+          throw new Error(response.status === 409
+            ? "This hold is no longer available. Please check your dates again."
+            : response.status === 503
+              ? "Stripe test checkout is not configured yet. Your hold remains active."
+              : "Unable to open Stripe Checkout. Please retry.");
         }
-
-        setConfirmedBookingId(data.booking.id);
+        window.location.assign(data.url);
       } catch (confirmError) {
         setHoldError(
           confirmError instanceof Error
@@ -210,6 +211,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           roomTypeId: room.id,
+          expectedTotalCents: room.totalPriceCents,
           guestName,
           guestEmail,
           specialRequests,
@@ -221,6 +223,17 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
       const data = (await response.json()) as unknown;
 
       if (response.status === 409) {
+        if ((data as { error?: string })?.error === "PRICE_CHANGED") {
+          const query = new URLSearchParams({ roomId: room.id, checkIn: params.checkIn, checkOut: params.checkOut, guests: String(params.guests) });
+          const refreshed = await fetch("/api/rooms/search?" + query);
+          if (!refreshed.ok) throw new Error("Unable to refresh the rate. Please try again.");
+          const latest = (await refreshed.json()).rooms?.[0];
+          if (latest) {
+            setRoom(latest);
+            setPriceChanged(true);
+            return;
+          }
+        }
         setHoldConflict(true);
         return;
       }
@@ -244,20 +257,6 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
     } finally {
       setIsHolding(false);
     }
-  }
-
-  if (confirmedBookingId && holdResult) {
-    return (
-      <main className="min-h-screen bg-[#f7f5f0] px-4 py-16 sm:px-6 lg:px-8">
-        <BookingConfirmed
-          bookingId={confirmedBookingId}
-          roomName={holdResult.roomName}
-          checkIn={holdResult.hold.checkIn}
-          checkOut={holdResult.hold.checkOut}
-          guestName={guestName}
-        />
-      </main>
-    );
   }
 
   if (isLoadingRoom) {
@@ -306,13 +305,27 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
       <div className="mx-auto max-w-6xl">
         <header className="mb-8">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
-            Direct booking demo
+            Stripe test mode
           </p>
           <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
             Complete your reservation
           </h1>
         </header>
 
+        {searchCancelled && holdResult && !expired && (
+          <p role="status" className="mb-5 rounded-xl bg-amber-50 p-4 text-amber-950">
+            You returned from Stripe. Resume payment below or release your hold.
+          </p>
+        )}
+
+        {priceChanged && (
+          <div role="alert" className="mb-6 rounded-xl bg-amber-50 p-4 text-amber-950">
+            The stay total changed to {formatCurrency(room.totalPriceCents)}.
+            <button type="button" className="ml-2 font-semibold underline" onClick={() => setPriceChanged(false)}>
+              Accept updated price
+            </button>
+          </div>
+        )}
         {holdConflict ? (
           <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
             <p className="font-semibold">
@@ -342,7 +355,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
             <h2 className="text-2xl font-semibold">Guest details</h2>
             <p className="mt-2 text-sm text-stone-600">
               {expired ? "Check availability again to continue." : holdResult
-                ? "Your room is held. Confirm this demo booking without a charge."
+                ? "Use a Stripe test card only. Opening checkout starts a single 31-minute payment window."
                 : "Your room will be held for 30 minutes after these details are submitted."}
             </p>
 
@@ -393,14 +406,14 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
               <button
                 className="w-full rounded-xl bg-emerald-950 px-6 py-4 font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
                 type="submit"
-                disabled={isHolding || isConfirming || holdConflict || expired}
+                disabled={isHolding || isConfirming || holdConflict || expired || priceChanged}
               >
                 {expired ? "Hold expired" : isHolding
                   ? "Holding room..."
                   : isConfirming
-                    ? "Confirming..."
+                    ? "Opening Stripe..."
                     : holdResult
-                      ? "Confirm demo booking"
+                      ? "Continue to Stripe Checkout"
                       : "Hold room for 30 minutes"}
               </button>
             </form>

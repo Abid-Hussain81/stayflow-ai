@@ -21,10 +21,10 @@ export function BookingConfirmed({
         ✓
       </div>
       <p className="mt-6 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
-        Booking confirmed
+        Stripe test payment verified
       </p>
       <h1 className="mt-3 text-4xl font-semibold tracking-tight">
-        Your stay is reserved
+        Demo reservation confirmed
       </h1>
       <p className="mt-4 text-stone-600">
         Thank you, {guestName}. A confirmation has been recorded for {roomName}.
