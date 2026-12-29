@@ -75,7 +75,7 @@ export function HoldAction({
         {!stale && (
           <button
             type="button"
-            className="py-2 text-emerald-900 underline"
+            className="text-link py-2"
             aria-expanded={form}
             onClick={() => setForm(!form)}
           >

@@ -60,7 +60,7 @@ export function Conversation() {
                 {plan.facts.map((fact) => (
                   <article key={fact.title} className="border-l pl-3">
                     <Link
-                      className="font-semibold text-emerald-900 underline underline-offset-2"
+                      className="text-link"
                       href={fact.source}
                     >
                       {fact.title} ↗

@@ -159,7 +159,11 @@ async function FeaturedRooms() {
     <div className="suite-list">
       {rooms.map((room) => (
         <RoomCard key={room.slug} room={room}>
-          <Link href="#room-search" className="text-link">
+          <Link
+            href="#room-search"
+            className="text-link"
+            aria-label={`Check dates for ${room.name}`}
+          >
             Check dates <HotelIcon name="arrow" size={16} />
           </Link>
         </RoomCard>

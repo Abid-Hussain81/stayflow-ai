@@ -126,7 +126,7 @@ export function RoomFinder() {
               <p>{reply.message}</p>
               {reply.facts.map((fact) => (
                 <div key={fact.title}>
-                  <Link href={fact.source} className="underline font-semibold">
+                  <Link href={fact.source} className="text-link">
                     {fact.title} ↗
                   </Link>
                   <p>{fact.content}</p>

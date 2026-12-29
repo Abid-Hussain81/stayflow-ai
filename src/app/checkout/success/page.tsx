@@ -63,7 +63,7 @@ export default function PaymentReturn() {
           </h1>
           {result.state === "retry" && (
             <button
-              className="mt-6 underline"
+              className="text-link mt-6"
               onClick={() => window.location.reload()}
             >
               Check payment again

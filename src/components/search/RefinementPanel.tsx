@@ -87,7 +87,7 @@ export function RefinementPanel({
                       <summary>{fact.title}</summary>
                       <p>
                         {fact.content}{" "}
-                        <Link className="underline" href={fact.source}>
+                        <Link className="text-link" href={fact.source}>
                           Source
                         </Link>
                       </p>

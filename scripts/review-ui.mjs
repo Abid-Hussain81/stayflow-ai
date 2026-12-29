@@ -178,6 +178,27 @@ assert.ok(
       const aiTab = p.getByRole("tab", { name: "Plan with AI" });
       assert.equal(await aiTab.getAttribute("aria-selected"), "true");
       await shot("home");
+      const suites = p.locator(".suite");
+      assert.equal(await suites.count(), 4);
+      for (const suite of await suites.all()) {
+        await suite.scrollIntoViewIfNeeded();
+        assert.ok(
+          await suite.evaluate((card) => {
+            const link = card.querySelector('a[href="#room-search"]');
+            return [".photo", "h3", ".rate strong"].every((selector) => {
+              const { x, y, width, height } = card
+                .querySelector(selector)
+                .getBoundingClientRect();
+              return document.elementFromPoint(x + width / 2, y + height / 2)
+                ?.closest("a") === link;
+            });
+          }),
+        );
+      }
+      await suites.first().click({ position: { x: 48, y: 48 } });
+      await p.waitForURL(/#room-search$/);
+      await p.goBack();
+      await p.evaluate(() => window.scrollTo(0, 0));
       await p.screenshot({
         path: "review/v3/after/" + width + "-full.jpg",
         quality: 85,

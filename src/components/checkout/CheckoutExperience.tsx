@@ -349,7 +349,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
             The stay total changed to {formatCurrency(room.totalPriceCents)}.
             <button
               type="button"
-              className="ml-2 font-semibold underline"
+              className="text-link ml-2"
               onClick={() => setPriceChanged(false)}
             >
               Accept updated price
@@ -362,7 +362,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
               There are no longer enough rooms for this stay.
             </p>
             <Link
-              className="mt-3 inline-block text-sm font-semibold underline"
+              className="text-link mt-3"
               href={`/rooms?${roomSearchParams.toString()}`}
             >
               Back to rooms with these dates
@@ -374,7 +374,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           <div className="mb-6">
             {expired ? (
               <Link
-                className="block rounded-md bg-amber-50 p-4 text-amber-900 underline"
+                className="block rounded-md bg-amber-50 p-4 font-semibold text-amber-900 hover:bg-amber-100"
                 href={`/rooms?${roomSearchParams}`}
               >
                 Your hold expired. Check these dates again
