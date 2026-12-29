@@ -1,5 +1,6 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { limitRequest } from "@/lib/request-limit";
+import { logSearchFailure } from "@/lib/search-diagnostics";
 import { planStay } from "@/services/planner.service";
 import { plannerRequest } from "@/types/planner";
 
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     });
     return createUIMessageStreamResponse({ stream });
   } catch (error) {
+    logSearchFailure("planner", error);
     // The gateway wraps verification failures as internal errors. Never forward provider text.
     if (process.env.NODE_ENV === "development" && error instanceof Error &&
         "statusCode" in error && error.statusCode === 403 &&

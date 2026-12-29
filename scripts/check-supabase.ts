@@ -1,27 +1,11 @@
 import postgres from "postgres";
+import { verifyRooms } from "./verify-rooms";
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is missing.");
   if (process.argv.includes("--availability")) {
-    const { closeDatabase, db } = await import("../src/db");
-    try {
-      const { roomTypes } = await import("../src/db/schema");
-      const { checkAvailability } = await import("../src/services/room-tools");
-      const { dateFromToday } = await import("../src/lib/dates");
-      const inventory = await db.select().from(roomTypes).limit(4);
-      if (!inventory.length) {
-        console.error("Room catalog is empty. Check the project.");
-        process.exitCode = 1;
-        return;
-      }
-      const rooms = await checkAvailability({
-        checkIn: dateFromToday(14), checkOut: dateFromToday(16), guests: 2, quietZone: false,
-      });
-      console.log("Room catalog and availability queries passed. Available room types:", rooms.length);
-    } finally {
-      await closeDatabase();
-    }
+    await verifyRooms();
     return;
   }
   const connection = postgres(connectionString, { max: 1, prepare: false, ssl: "require", connect_timeout: 10 });

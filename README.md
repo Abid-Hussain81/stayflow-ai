@@ -114,8 +114,8 @@ falls back to the published text if the provider or database is unavailable.
 
 Before deploying group bookings, apply migration
 [`0002_room_quantity.sql`](drizzle/0002_room_quantity.sql) using
-`.\scripts\setup-supabase.ps1 -MigrateOnly` with the hosted session pooler connection for a
-migration-managed database. Existing reservations default to one room.
+[`npm run prepush`](DEPLOYMENT.md#upgrade-an-existing-stayflow-database)
+for an existing migration-managed database. Existing reservations default to one room.
 Skip room seeding on an existing hotel database.
 
 - Run `npm run lint`, `npx tsc --noEmit` and `npm run build`.

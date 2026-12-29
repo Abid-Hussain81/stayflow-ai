@@ -6,16 +6,32 @@ Run PowerShell from `D:\StayFlow-AI`. Keep your existing `.env.local` unchanged.
 
 ## Upgrade an existing StayFlow database
 
-For a Supabase project previously initialized with this script, use the
-session pooler URI on port 5432 and enter the database password separately.
-Run this from the updated checkout before publishing the group booking code.
+For an existing Drizzle-managed StayFlow database, fill in the ignored
+`.env.supabase.local` once. Use the raw password in quotes and copy the two
+unedited Supabase Connect templates, leaving the password placeholder in each.
+Keep `DATABASE_URL` in `.env.local` pointed at your development database.
 
-```powershell
-.\scripts\setup-supabase.ps1 -MigrateOnly
+```dotenv
+SUPABASE_DB_PASSWORD=''
+SUPABASE_SESSION_URI=''
+SUPABASE_TRANSACTION_URI=''
 ```
 
-This applies pending Drizzle migrations and skips the demo seed. Migration
-0002 adds `bookings.room_count` with a default of one for existing bookings.
+Use port 5432 for Session and 6543 for Transaction. Before each push run
+
+```powershell
+npm run prepush
+```
+
+This checks both connections, applies pending migrations to the hosted
+database and verifies the catalog and two searches. It skips seeding.
+Run `npm run prepush -- --check-only` to skip migrations. If a search fails
+after a migration, the migration has already been applied.
+
+For initial Vercel configuration or a password change, run
+`npm run prepush -- --copy-vercel` on Windows. Paste the verified connection
+string into the Production `DATABASE_URL` field, clear the clipboard and
+redeploy. The command does not push Git changes or edit Vercel settings.
 The remaining setup instructions are for a new project.
 
 ## 1. Create an empty hosted database

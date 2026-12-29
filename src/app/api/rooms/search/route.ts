@@ -1,4 +1,5 @@
 import { MAX_GUESTS } from "@/types/hotel";
+import { logSearchFailure } from "@/lib/search-diagnostics";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    console.error("Room search failed");
+    logSearchFailure("availability", error);
     return NextResponse.json(
       { error: "ROOM_SEARCH_FAILED" },
       { status: 500 },

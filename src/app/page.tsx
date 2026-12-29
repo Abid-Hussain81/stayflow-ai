@@ -1,4 +1,5 @@
 import { RoomCard } from "@/components/search/RoomCard";
+import { logSearchFailure } from "@/lib/search-diagnostics";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -115,7 +116,10 @@ export default function Home() {
 async function FeaturedRooms() {
   await connection();
   const rooms = await db.select().from(roomTypes).orderBy(roomTypes.nightlyRateCents).limit(4)
-    .catch(() => null);
+    .catch(error => {
+      logSearchFailure("catalog", error);
+      return null;
+    });
   if (!rooms?.length) {
     return <p className="mt-8 text-stone-600">Room details are currently unavailable. Please check back soon.</p>;
   }
