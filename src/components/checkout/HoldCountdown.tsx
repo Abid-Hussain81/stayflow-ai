@@ -26,12 +26,8 @@ export function HoldCountdown({ expiresAt }: { expiresAt: string }) {
 
   return (
     <div className="rounded-md border border-emerald-200 bg-emerald-50 p-5 text-emerald-950">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em]">
-        Exclusive room hold
-      </p>
-      <p className="mt-2 text-lg font-semibold">
-        Your room is held for {formatCountdown(remainingSeconds)} while you
-        complete checkout.
+      <p className="font-semibold">
+        Time left on your hold: {formatCountdown(remainingSeconds)}
       </p>
       {remainingSeconds === 0 ? (
         <p className="mt-2 text-sm text-red-700">

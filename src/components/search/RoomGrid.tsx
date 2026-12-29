@@ -25,14 +25,12 @@ export function RoomGrid({
 
   return (
     <section className="results" id="matches" aria-label="Available rooms">
-      <p role="status">
-        {results.length
-          ? results.length +
-            " " +
-            (results.length === 1 ? "option" : "options") +
-            " for your stay"
-          : "No rooms available. Try different dates or adjust your preferences."}
-      </p>
+      {!results.length && (
+        <div className="empty" role="status">
+          <h2>No rooms available</h2>
+          <p>Try other dates or remove a preference in Edit search.</p>
+        </div>
+      )}
       {results.map(({ room: item, differences }) => (
         <RoomCard key={item.id} room={item} offer={item} notes={differences}>
           <button className="btn" onClick={() => onSelect(item)}>
@@ -64,10 +62,12 @@ export function RoomGrid({
               <p>{room.description}</p>
               <h3>In your room</h3>
               <p>{room.amenities.join(" · ")}</p>
-              <h3>Stay policies</h3>
-              {policies.map((policy) => (
-                <p key={policy.category}>{policy.content}</p>
-              ))}
+              <details>
+                <summary>Arrival &amp; stay policies</summary>
+                {policies.map((policy) => (
+                  <p key={policy.category}>{policy.content}</p>
+                ))}
+              </details>
               <HoldAction room={room} filters={filters} />
             </div>
           </div>
@@ -79,8 +79,8 @@ export function RoomGrid({
             </p>
             <div className="line">
               <strong>
-                {room.roomCount} × {room.nights}{" "}
-                {room.nights === 1 ? "night" : "nights"} ·{" "}
+                {room.roomCount} {room.roomCount === 1 ? "room" : "rooms"} ·{" "}
+                {room.nights} {room.nights === 1 ? "night" : "nights"} ·{" "}
                 {formatCurrency(room.totalPriceCents)}
               </strong>
               <button className="btn" onClick={() => onSelect(room)}>

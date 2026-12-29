@@ -1,4 +1,5 @@
 "use client";
+import { HotelIcon } from "@/components/HotelIcon";
 import { useState } from "react";
 import Image from "next/image";
 import type { ReactNode } from "react";
@@ -44,24 +45,34 @@ export function RoomCard({ room, offer, children, notes }: Props) {
           {room.name}
         </h3>
         <p className="spec">
+          <HotelIcon name="guests" size={16} />
           Sleeps {room.maxGuests}
           {count > 1 && " per room · " + count * room.maxGuests + " total"}
-          {room.isQuietZone && " · Quiet Zone"}
+          {room.isQuietZone && (
+            <span className="quiet-label">
+              <HotelIcon name="moon" size={15} />
+              Quiet Zone
+            </span>
+          )}
         </p>
-        <p>{room.description}</p>
-        <p className="features">{room.amenities.slice(0, 4).join("  ·  ")}</p>
+        <p className="description">{room.description}</p>
+        {offer && (
+          <ul className="features">
+            {room.amenities.slice(0, 2).map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
         {!!notes?.length && <p className="warning">{notes.join(" · ")}</p>}
       </div>
       <div className="rate">
         {offer ? (
           <>
             <p>
-              <strong>{formatCurrency(offer.totalPriceCents)}</strong> total
+              Total for {offer.nights} {offer.nights === 1 ? "night" : "nights"}
+              {count > 1 && " · " + count + " rooms"}
             </p>
-            <p>
-              {count} {count === 1 ? "room" : "rooms"} · {offer.nights}{" "}
-              {offer.nights === 1 ? "night" : "nights"}
-            </p>
+            <strong>{formatCurrency(offer.totalPriceCents)}</strong>
             <p>{formatCurrency(room.nightlyRateCents)} per room / night</p>
             <p className="stock">
               {offer.availableNow} {offer.availableNow === 1 ? "room" : "rooms"}{" "}
@@ -70,8 +81,8 @@ export function RoomCard({ room, offer, children, notes }: Props) {
           </>
         ) : (
           <p>
-            From <strong>{formatCurrency(room.nightlyRateCents)}</strong> /
-            night
+            <small>From</small>
+            <strong>{formatCurrency(room.nightlyRateCents)}</strong> / night
           </p>
         )}
         {children}

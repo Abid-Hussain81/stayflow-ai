@@ -22,20 +22,20 @@ export function CheckoutSummary({
     <aside className="receipt">
       <Photo room={room} />
       <div>
-        <p>Reservation summary</p>
+        <p>Stay summary</p>
         <h2>
           {room.roomCount > 1 && room.roomCount + " × "}
           {room.name}
         </h2>
         {room.isQuietZone && <p>Quiet Zone</p>}
         <button
-          className="text-link md:hidden"
+          className="text-link"
           aria-expanded={show}
           onClick={() => expand(!show)}
         >
           {show ? "Hide stay details" : "Show dates, guests & rates"}
         </button>
-        <dl className={show ? "" : "hidden md:block"}>
+        <dl className={show ? "" : "hidden"}>
           <div>
             <dt>Check-in</dt>
             <dd>{formatStayDate(checkIn)}</dd>
@@ -49,7 +49,7 @@ export function CheckoutSummary({
             <dd>{guests}</dd>
           </div>
           <div>
-            <dt>Rooms</dt>
+            <dt>Rooms · sleeps {room.maxGuests} each</dt>
             <dd>{room.roomCount}</dd>
           </div>
           <div>

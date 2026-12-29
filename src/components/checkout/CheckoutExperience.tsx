@@ -63,6 +63,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
     readSearch(new URLSearchParams(search.toString())),
   );
   if (search.get("mode") === "ai") roomSearchParams.set("mode", "ai");
+  if (search.get("lowest") === "1") roomSearchParams.set("lowest", "1");
   const back = "/rooms?" + roomSearchParams;
   const searchCancelled = search.get("cancelled") === "1";
   const [room, setRoom] = useState<RoomAvailabilityDTO | null>(null);
@@ -321,11 +322,11 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
       <div>
         <header>
           <Link className="text-link" href={back}>
-            ← Review stay
+            ← Back to rooms
           </Link>
-          <h1>Complete your reservation</h1>
+          <h1>Your reservation</h1>
           <p>
-            Review stay　/　
+            Room selected　/　
             <strong>{holdResult ? "Details saved" : "Guest details"}</strong>
             　/　Payment
           </p>
@@ -392,12 +393,12 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
                 ? "Check availability again to continue."
                 : holdResult
                   ? "Your selection is held. Review your details before payment."
-                  : "Your selection will be held for 30 minutes after these details are submitted."}
+                  : "We’ll hold your selection for 30 minutes once you submit your details."}
             </p>
 
             <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
               <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
-                Full Name
+                Full name
                 <input
                   className="rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
                   readOnly={!!holdResult || isHolding}
@@ -411,7 +412,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
               </label>
 
               <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
-                Email Address
+                Email address
                 <input
                   className="rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
                   readOnly={!!holdResult || isHolding}
@@ -427,7 +428,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
               <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
                 Special requests (optional)
                 <textarea
-                  className="min-h-28 rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  className="min-h-20 rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
                   maxLength={1000}
                   readOnly={isHolding || isConfirming}
                   value={specialRequests}
@@ -436,11 +437,18 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
                 />
               </label>
 
-              <p className="terms">
-                Test reservations only. No payment is taken when you hold a
-                room. Opening Stripe Checkout starts one 31-minute payment
-                window. Use a test card only.
-              </p>
+              <div className="terms">
+                <h3>Before you continue</h3>
+                <p>
+                  This is a test reservation. A hold costs nothing and expires
+                  automatically. You can release it in this browser before
+                  payment.
+                </p>
+                <p>
+                  Opening Stripe Checkout starts a single 31-minute payment
+                  window. Use a test card only.
+                </p>
+              </div>
               {holdError ? (
                 <p role="alert" className="text-sm text-red-700">
                   {holdError}
@@ -465,7 +473,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
                     : isConfirming
                       ? "Opening Stripe..."
                       : holdResult
-                        ? "Continue to Stripe Checkout"
+                        ? "Continue to test payment"
                         : room.roomCount > 1
                           ? "Hold " + room.roomCount + " rooms for 30 minutes"
                           : "Hold room for 30 minutes"}

@@ -1,5 +1,6 @@
 "use client";
 
+import { HotelIcon } from "@/components/HotelIcon";
 import { MAX_GUESTS } from "@/types/hotel";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -63,7 +64,8 @@ export function ClassicSearchBar({
         onChange={(dates) => updateFilters({ ...currentFilters, ...dates })}
       />
 
-      <label className="flex min-w-0 flex-col gap-2 text-sm font-medium text-stone-700">
+      <label className="guest-field">
+        <HotelIcon name="guests" />
         Guests
         <select
           className="min-w-0 w-full rounded-md border border-stone-300 px-3 py-3 text-stone-950 outline-none transition focus:border-emerald-900"
@@ -85,7 +87,7 @@ export function ClassicSearchBar({
         </select>
       </label>
 
-      <label className="flex self-end sm:min-h-[46px] items-center gap-3 text-sm font-medium text-stone-700">
+      <label className="quiet">
         <input
           className="h-4 w-4 accent-emerald-900"
           type="checkbox"
@@ -97,11 +99,12 @@ export function ClassicSearchBar({
             })
           }
         />
-        Quiet Zone Only
+        Quiet Zone rooms only
       </label>
 
       <button className="btn" type="submit" disabled={isSearching}>
-        {isSearching ? "Searching..." : "Search rooms"}
+        <HotelIcon name="search" size={19} />
+        {isSearching ? "Searching…" : compact ? "Update search" : "Search"}
       </button>
       {currentFilters.guests > 4 && (
         <p
