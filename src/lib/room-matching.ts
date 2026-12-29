@@ -1,0 +1,25 @@
+import type { RoomAvailabilityDTO, SearchFilters } from "@/types/hotel";
+
+export function differences(room: RoomAvailabilityDTO, filters: SearchFilters) {
+  const notes: string[] = [];
+  if (filters.quietZone && !room.isQuietZone) notes.push("Outside the Quiet Zone");
+  if (filters.maxPrice !== undefined && room.nightlyRateCents > filters.maxPrice * 100) {
+    notes.push("Above your nightly budget");
+  }
+  for (const requested of filters.amenities ?? []) {
+    const words = requested.toLowerCase().split(/\s+/);
+    const found = room.amenities.some(value => {
+      const terms = value.toLowerCase().split(/\s+/);
+      return words.every(word => terms.includes(word));
+    });
+    if (!found) notes.push(requested + " availability unknown");
+  }
+  return notes;
+}
+
+export function checkoutPath(room: RoomAvailabilityDTO, filters: Pick<SearchFilters, "checkIn" | "checkOut" | "guests">) {
+  return "/checkout?" + new URLSearchParams({
+    roomId: room.id, roomSlug: room.slug, checkIn: filters.checkIn, checkOut: filters.checkOut,
+    guests: String(filters.guests), quotedTotal: String(room.totalPriceCents),
+  });
+}

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ClassicSearchBar } from "@/components/search/ClassicSearchBar";
 import { RoomGrid } from "@/components/search/RoomGrid";
+import { checkoutPath } from "@/lib/room-matching";
 import { readSearch, searchQuery } from "@/lib/search";
 import type {
   RoomAvailabilityDTO,
@@ -53,7 +54,7 @@ function RoomSearchContent({
           error?: unknown;
         };
         if (!response.ok) {
-          throw new Error(response.status === 400 ? "Check the dates, guest count and budget. Stays must be 1 to 365 nights." : "Unable to load live availability.");
+          throw new Error(response.status === 400 ? "Check the dates and guest count. Stays must be 1 to 365 nights." : "Unable to load live availability.");
         }
         setRooms(data.rooms ?? []);
       })
@@ -83,14 +84,7 @@ function RoomSearchContent({
   }
 
   function selectRoom(room: RoomAvailabilityDTO) {
-    const params = new URLSearchParams({
-      roomId: room.id,
-      roomSlug: room.slug,
-      checkIn: filters.checkIn,
-      checkOut: filters.checkOut,
-      guests: String(filters.guests),
-    });
-    routerPush(`/checkout?${params.toString()}`);
+    routerPush(checkoutPath(room, filters));
   }
 
 

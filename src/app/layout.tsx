@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
+import { ConciergeProvider } from "@/components/chat/ConciergeProvider";
 import { ConciergeWidget } from "@/components/chat/ConciergeWidget";
 import { Navbar } from "@/components/layout/Navbar";
 import "./globals.css";
@@ -27,9 +28,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Navbar />
-        <div className="flex-1">{children}</div>
-        <ConciergeWidget />
+        <ConciergeProvider>
+          <Navbar />
+          <div className="flex-1">{children}</div>
+          <ConciergeWidget />
+        </ConciergeProvider>
       </body>
     </html>
   );

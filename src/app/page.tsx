@@ -2,8 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ConciergeButton } from "@/components/chat/ConciergeButton";
-import { ClassicSearchBar } from "@/components/search/ClassicSearchBar";
+import { RoomFinder } from "@/components/search/RoomFinder";
 import { hotelPolicies } from "@/data/policies";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -35,7 +34,7 @@ export default function Home() {
     <main className="bg-[#f7f5f0] text-stone-950">
       <section className="relative overflow-hidden border-b border-stone-200">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,rgba(6,78,59,0.18),transparent_32%),linear-gradient(120deg,#f7f5f0,#e7e1d7)]" />
-        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:px-8 lg:py-28">
+        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-28">
           <div className="max-w-3xl">
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-emerald-800">
               A quieter side of the Pacific Northwest
@@ -49,28 +48,15 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="flex items-end">
-            <div
-              className="w-full rounded-3xl border border-white/70 bg-white/85 p-5 shadow-2xl shadow-stone-900/10 backdrop-blur"
-              id="room-search"
-            >
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-stone-800">Find your room</p>
-                <ConciergeButton />
-              </div>
-              <Suspense
-                fallback={
-                  <div className="h-52 animate-pulse rounded-2xl bg-stone-100" />
-                }
-              >
-                <ClassicSearchBar />
-              </Suspense>
-            </div>
+          <div className="min-w-0 scroll-mt-32 self-center" id="room-search">
+            <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-white/80" />}>
+              <RoomFinder />
+            </Suspense>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <section id="rooms" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
@@ -109,7 +95,7 @@ export default function Home() {
       </section>
 
       <section
-        className="mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8"
+        className="scroll-mt-24 mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8"
         id="hotel-policies"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
