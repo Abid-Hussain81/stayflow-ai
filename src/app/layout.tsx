@@ -1,18 +1,19 @@
+import Link from "next/link";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { DM_Sans, Lora } from "next/font/google";
 
 import { ConciergeProvider } from "@/components/chat/ConciergeProvider";
 import { ConciergeWidget } from "@/components/chat/ConciergeWidget";
 import { Navbar } from "@/components/layout/Navbar";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const bodyFont = DM_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const displayFont = Lora({
+  variable: "--font-display",
   subsets: ["latin"],
 });
 
@@ -25,12 +26,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${bodyFont.variable} ${displayFont.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ConciergeProvider>
           <Navbar />
           <div className="flex-1">{children}</div>
+          <footer className="site-foot">
+            <div className="wrap line">
+              <span>Pinecrest Boutique Hotel</span>
+              <Link href="/#rooms">Rooms &amp; suites</Link>
+              <Link href="/#hotel-policies">Hotel policies</Link>
+              <small>Powered by StayFlow AI</small>
+            </div>
+          </footer>
           <ConciergeWidget />
         </ConciergeProvider>
       </body>

@@ -25,7 +25,7 @@ export function HoldCountdown({ expiresAt }: { expiresAt: string }) {
   }, [expiresAt]);
 
   return (
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950">
+    <div className="rounded-md border border-emerald-200 bg-emerald-50 p-5 text-emerald-950">
       <p className="text-xs font-semibold uppercase tracking-[0.18em]">
         Exclusive room hold
       </p>

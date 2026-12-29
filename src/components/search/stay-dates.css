@@ -1,4 +1,6 @@
-﻿body:has(.stay-picker[open]) { overflow: hidden; }
+﻿body:has(.stay-picker[open]) {
+  overflow: hidden;
+}
 
 .stay-picker {
   margin: auto;
@@ -6,7 +8,7 @@
   max-width: calc(100vw - 1rem);
   max-height: calc(100dvh - 1rem);
   border: 0;
-  border-radius: 1.5rem;
+  border-radius: 6px;
   color: #1c1917;
   box-shadow: 0 24px 88px #052e1633;
   overscroll-behavior: contain;
@@ -18,15 +20,17 @@
 }
 
 .stay-picker .rdp-root {
-  --rdp-accent-color: #063d30;
+  --rdp-accent-color: var(--forest);
   --rdp-accent-background-color: #e1f2ea;
+  --rdp-nav_button-width: 44px;
+  --rdp-nav_button-height: 44px;
   --rdp-selected-border: none;
-  --rdp-day-width: min(44px, calc((100vw - 54px) / 7));
+  --rdp-day-width: min(44px, calc((100vw - 50px) / 7));
   --rdp-day_button-width: var(--rdp-day-width);
   --rdp-day_button-height: 44px;
-  --rdp-disabled-opacity: .32;
+  --rdp-disabled-opacity: 0.32;
   --rdp-months-gap: 1.5rem;
-  font-size: .9rem;
+  font-size: 0.9rem;
 }
 
 .stay-picker .rdp-month_caption {
@@ -45,16 +49,29 @@
   border: 1px solid #e7e5e4;
 }
 
-.stay-picker .rdp-chevron { width: 18px; }
+.stay-picker .rdp-chevron {
+  width: 18px;
+}
 
-.stay-picker .rdp-selected { font-size: inherit; font-weight: 600; }
-.stay-picker .rdp-today .rdp-day_button { text-decoration: underline; text-underline-offset: 4px; }
+.stay-picker .rdp-selected {
+  font-size: inherit;
+  font-weight: 600;
+}
+.stay-picker .rdp-today .rdp-day_button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .stay-picker .rdp-day_button:enabled:hover,
 .stay-picker .rdp-nav button:not([aria-disabled="true"]):hover {
   box-shadow: inset 0 0 0 1px #167054;
 }
-.stay-picker button:focus-visible { outline: 2px solid #0d8162; outline-offset: 1px; }
+.stay-picker button:focus-visible {
+  outline: 2px solid #0d8162;
+  outline-offset: 1px;
+}
 
 @media (max-width: 639px) {
-  .stay-picker { margin-bottom: .5rem; }
+  .stay-picker {
+    margin-bottom: 0.5rem;
+  }
 }
