@@ -1,5 +1,7 @@
 "use client";
 
+import { rememberHold } from "../chat/ConciergeProvider";
+import { searchQuery, readSearch } from "@/lib/search";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -52,19 +54,24 @@ export function CheckoutExperience() {
     () => parseCheckoutParams(new URLSearchParams(searchParams.toString())),
     [searchParams],
   );
-  return (
-    <CheckoutContent
-      key={searchParams.toString()}
-      params={params}
-    />
-  );
+  return <CheckoutContent key={searchParams.toString()} params={params} />;
 }
 
 function CheckoutContent({ params }: { params: CheckoutParams }) {
-  const searchCancelled = useSearchParams().get("cancelled") === "1";
+  const search = useSearchParams();
+  const roomSearchParams = searchQuery(
+    readSearch(new URLSearchParams(search.toString())),
+  );
+  if (search.get("mode") === "ai") roomSearchParams.set("mode", "ai");
+  const back = "/rooms?" + roomSearchParams;
+  const searchCancelled = search.get("cancelled") === "1";
   const [room, setRoom] = useState<RoomAvailabilityDTO | null>(null);
-  const [holdResult, setHoldResult] =
-    useState<BookingHoldResultDTO | null>(null);
+  const [holdResult, setHoldResult] = useState<BookingHoldResultDTO | null>(
+    null,
+  );
+  useEffect(() => {
+    if (holdResult) rememberHold(holdResult.hold.expiresAt);
+  }, [holdResult]);
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
@@ -76,7 +83,6 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
   const [holdError, setHoldError] = useState<string | null>(null);
   const [priceChanged, setPriceChanged] = useState(false);
   const [holdConflict, setHoldConflict] = useState(false);
-
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,11 +96,15 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           );
           const data = (await response.json()) as unknown;
           if (!response.ok) {
-            throw new Error("This hold has expired, was released, or belongs to another browser.");
+            throw new Error(
+              "This hold has expired, was released, or belongs to another browser.",
+            );
           }
           const result = parseBookingHoldResult(data);
           if (!result) {
-            throw new Error("This hold has expired, was released, or belongs to another browser.");
+            throw new Error(
+              "This hold has expired, was released, or belongs to another browser.",
+            );
           }
 
           setHoldResult(result);
@@ -122,15 +132,21 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           throw new Error("Unable to load room details.");
         }
 
-        const availableRoom = (data.rooms ?? []).find(
-          (candidate) =>
-            params.roomId ? candidate.id === params.roomId : candidate.slug === params.roomSlug,
+        const availableRoom = (data.rooms ?? []).find((candidate) =>
+          params.roomId
+            ? candidate.id === params.roomId
+            : candidate.slug === params.roomSlug,
         );
         if (!availableRoom) {
-          setLoadError("This room is no longer available for your stay. Please choose another room.");
+          setLoadError(
+            "This room is no longer available for your stay. Please choose another room.",
+          );
           return;
         }
-        setPriceChanged(params.quotedTotal !== null && Number(params.quotedTotal) !== availableRoom.totalPriceCents);
+        setPriceChanged(
+          params.quotedTotal !== null &&
+            Number(params.quotedTotal) !== availableRoom.totalPriceCents,
+        );
         setRoom(availableRoom);
       } catch (fetchError: unknown) {
         if (
@@ -183,11 +199,13 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           url?: string;
         };
         if (!response.ok || !data.url) {
-          throw new Error(response.status === 409
-            ? "This hold is no longer available. Please check your dates again."
-            : response.status === 503
-              ? "Stripe test checkout is not configured yet. Your hold remains active."
-              : "Unable to open Stripe Checkout. Please retry.");
+          throw new Error(
+            response.status === 409
+              ? "This hold is no longer available. Please check your dates again."
+              : response.status === 503
+                ? "Stripe test checkout is not configured yet. Your hold remains active."
+                : "Unable to open Stripe Checkout. Please retry.",
+          );
         }
         window.location.assign(data.url);
       } catch (confirmError) {
@@ -222,9 +240,15 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
 
       if (response.status === 409) {
         if ((data as { error?: string })?.error === "PRICE_CHANGED") {
-          const query = new URLSearchParams({ roomId: room.id, checkIn: params.checkIn, checkOut: params.checkOut, guests: String(params.guests) });
+          const query = new URLSearchParams({
+            roomId: room.id,
+            checkIn: params.checkIn,
+            checkOut: params.checkOut,
+            guests: String(params.guests),
+          });
           const refreshed = await fetch("/api/rooms/search?" + query);
-          if (!refreshed.ok) throw new Error("Unable to refresh the rate. Please try again.");
+          if (!refreshed.ok)
+            throw new Error("Unable to refresh the rate. Please try again.");
           const latest = (await refreshed.json()).rooms?.[0];
           if (latest) {
             setRoom(latest);
@@ -259,12 +283,12 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
 
   if (isLoadingRoom) {
     return (
-      <main className="min-h-screen bg-[#f7f5f0] px-4 py-16 sm:px-6 lg:px-8">
+      <main className="min-h-screen bg-background px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl animate-pulse">
           <div className="h-12 w-72 rounded bg-stone-200" />
           <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_0.75fr]">
-            <div className="h-[560px] rounded-3xl bg-stone-200" />
-            <div className="h-[520px] rounded-3xl bg-stone-200" />
+            <div className="h-[560px] rounded-md bg-stone-200" />
+            <div className="h-[520px] rounded-md bg-stone-200" />
           </div>
         </div>
       </main>
@@ -273,8 +297,8 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
 
   if (loadError || !room) {
     return (
-      <main className="min-h-screen bg-[#f7f5f0] px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl rounded-3xl border border-red-200 bg-white p-8 text-center">
+      <main className="min-h-screen bg-background px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl rounded-md border border-red-200 bg-white p-8 text-center">
           <h1 className="text-2xl font-semibold text-red-800">
             Room details unavailable
           </h1>
@@ -282,8 +306,8 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
             {loadError ?? "This room could not be found."}
           </p>
           <Link
-            className="mt-6 inline-flex rounded-xl bg-emerald-950 px-5 py-3 font-semibold text-white"
-            href="/rooms"
+            className="mt-6 inline-flex rounded-md bg-emerald-950 px-5 py-3 font-semibold text-white"
+            href={back}
           >
             Return to room search
           </Link>
@@ -292,40 +316,47 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
     );
   }
 
-  const roomSearchParams = new URLSearchParams({
-    checkIn: params.checkIn,
-    checkOut: params.checkOut,
-    guests: String(params.guests),
-  });
-
   return (
-    <main className="min-h-screen bg-[#f7f5f0] px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
-            Stripe test mode
+    <main className="wrap checkout">
+      <div>
+        <header>
+          <Link className="text-link" href={back}>
+            ← Review stay
+          </Link>
+          <h1>Complete your reservation</h1>
+          <p>
+            Review stay　/　
+            <strong>{holdResult ? "Details saved" : "Guest details"}</strong>
+            　/　Payment
           </p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
-            Complete your reservation
-          </h1>
         </header>
 
         {searchCancelled && holdResult && !expired && (
-          <p role="status" className="mb-5 rounded-xl bg-amber-50 p-4 text-amber-950">
+          <p
+            role="status"
+            className="mb-5 rounded-md bg-amber-50 p-4 text-amber-950"
+          >
             You returned from Stripe. Resume payment below or release your hold.
           </p>
         )}
 
         {priceChanged && (
-          <div role="alert" className="mb-6 rounded-xl bg-amber-50 p-4 text-amber-950">
+          <div
+            role="alert"
+            className="mb-6 rounded-md bg-amber-50 p-4 text-amber-950"
+          >
             The stay total changed to {formatCurrency(room.totalPriceCents)}.
-            <button type="button" className="ml-2 font-semibold underline" onClick={() => setPriceChanged(false)}>
+            <button
+              type="button"
+              className="ml-2 font-semibold underline"
+              onClick={() => setPriceChanged(false)}
+            >
               Accept updated price
             </button>
           </div>
         )}
         {holdConflict ? (
-          <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+          <div className="mb-6 rounded-md border border-amber-300 bg-amber-50 p-5 text-amber-950">
             <p className="font-semibold">
               There are no longer enough rooms for this stay.
             </p>
@@ -341,28 +372,36 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
         {holdResult ? (
           <div className="mb-6">
             {expired ? (
-              <Link className="block rounded-xl bg-amber-50 p-4 text-amber-900 underline" href={`/rooms?${roomSearchParams}`}>
+              <Link
+                className="block rounded-md bg-amber-50 p-4 text-amber-900 underline"
+                href={`/rooms?${roomSearchParams}`}
+              >
                 Your hold expired. Check these dates again
               </Link>
-            ) : <HoldCountdown expiresAt={holdResult.hold.expiresAt} />}
+            ) : (
+              <HoldCountdown expiresAt={holdResult.hold.expiresAt} />
+            )}
           </div>
         ) : null}
 
-        <div className="grid gap-8 lg:grid-cols-[1fr_0.75fr]">
-          <section className="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="reservation">
+          <section className="guest-form">
             <h2 className="text-2xl font-semibold">Guest details</h2>
             <p className="mt-2 text-sm text-stone-600">
-              {expired ? "Check availability again to continue." : holdResult
-                ? "Use a Stripe test card only. Opening checkout starts a single 31-minute payment window."
-                : "Your selection will be held for 30 minutes after these details are submitted."}
+              {expired
+                ? "Check availability again to continue."
+                : holdResult
+                  ? "Your selection is held. Review your details before payment."
+                  : "Your selection will be held for 30 minutes after these details are submitted."}
             </p>
 
             <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
               <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
                 Full Name
                 <input
-                  className="rounded-xl border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  className="rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
                   readOnly={!!holdResult || isHolding}
+                  pattern=".*\S.*"
                   maxLength={120}
                   value={guestName}
                   onChange={(event) => setGuestName(event.target.value)}
@@ -374,7 +413,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
               <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
                 Email Address
                 <input
-                  className="rounded-xl border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  className="rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
                   readOnly={!!holdResult || isHolding}
                   maxLength={254}
                   value={guestEmail}
@@ -386,9 +425,9 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
               </label>
 
               <label className="flex flex-col gap-2 text-sm font-medium text-stone-700">
-                Special Requests <span className="text-stone-400">(optional)</span>
+                Special requests (optional)
                 <textarea
-                  className="min-h-28 rounded-xl border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
+                  className="min-h-28 rounded-md border border-stone-300 px-4 py-3 text-stone-950 outline-none focus:border-emerald-900"
                   maxLength={1000}
                   readOnly={isHolding || isConfirming}
                   value={specialRequests}
@@ -397,22 +436,39 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
                 />
               </label>
 
+              <p className="terms">
+                Test reservations only. No payment is taken when you hold a
+                room. Opening Stripe Checkout starts one 31-minute payment
+                window. Use a test card only.
+              </p>
               {holdError ? (
-                <p className="text-sm text-red-700">{holdError}</p>
+                <p role="alert" className="text-sm text-red-700">
+                  {holdError}
+                </p>
               ) : null}
 
               <button
-                className="w-full rounded-xl bg-emerald-950 px-6 py-4 font-semibold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn w-full"
                 type="submit"
-                disabled={isHolding || isConfirming || holdConflict || expired || priceChanged}
+                disabled={
+                  isHolding ||
+                  isConfirming ||
+                  holdConflict ||
+                  expired ||
+                  priceChanged
+                }
               >
-                {expired ? "Hold expired" : isHolding
-                  ? "Holding selection..."
-                  : isConfirming
-                    ? "Opening Stripe..."
-                    : holdResult
-                      ? "Continue to Stripe Checkout"
-                      : room.roomCount > 1 ? "Hold both rooms for 30 minutes" : "Hold room for 30 minutes"}
+                {expired
+                  ? "Hold expired"
+                  : isHolding
+                    ? "Holding selection..."
+                    : isConfirming
+                      ? "Opening Stripe..."
+                      : holdResult
+                        ? "Continue to Stripe Checkout"
+                        : room.roomCount > 1
+                          ? "Hold " + room.roomCount + " rooms for 30 minutes"
+                          : "Hold room for 30 minutes"}
               </button>
             </form>
           </section>

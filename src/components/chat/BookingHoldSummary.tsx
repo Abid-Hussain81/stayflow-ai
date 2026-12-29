@@ -21,7 +21,10 @@ function formatCountdown(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
-export function BookingHoldSummary({ result, onBrowse }: BookingHoldSummaryProps) {
+export function BookingHoldSummary({
+  result,
+  onBrowse,
+}: BookingHoldSummaryProps) {
   const [remainingSeconds, setRemainingSeconds] = useState(
     secondsUntil(result.hold.expiresAt),
   );
@@ -34,14 +37,18 @@ export function BookingHoldSummary({ result, onBrowse }: BookingHoldSummaryProps
     return () => window.clearInterval(interval);
   }, [result.hold.expiresAt]);
 
-  if (!remainingSeconds) return <p>This hold has expired. Check availability again.</p>;
+  if (!remainingSeconds)
+    return <p>This hold has expired. Check availability again.</p>;
 
   return (
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
+    <div className="rounded-md border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
       <p className="text-xs font-semibold uppercase tracking-[0.16em]">
         Room held
       </p>
-      <h3 className="mt-1 font-semibold">{result.hold.roomCount > 1 && result.hold.roomCount + " × "}{result.roomName}</h3>
+      <h3 className="mt-1 font-semibold">
+        {result.hold.roomCount > 1 && result.hold.roomCount + " × "}
+        {result.roomName}
+      </h3>
       <p className="mt-2 text-sm">
         {formatCurrency(result.hold.totalPriceCents)} total ·{" "}
         {formatCountdown(remainingSeconds)} remaining
