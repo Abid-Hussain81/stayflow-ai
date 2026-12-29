@@ -1,5 +1,6 @@
 "use client";
 
+import { HotelIcon } from "@/components/HotelIcon";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ClassicSearchBar } from "./ClassicSearchBar";
 import { useConcierge } from "@/components/chat/ConciergeProvider";
@@ -8,7 +9,7 @@ import { addDays } from "@/lib/dates";
 import { readSearch } from "@/lib/search";
 
 export function RoomFinder() {
-  const [ai, setAi] = useState(true);
+  const [ai, setAi] = useState(false);
   const {
     context,
     setContext,
@@ -60,6 +61,7 @@ export function RoomFinder() {
             onClick={() => setAi(!!i)}
             className="mode"
           >
+            <HotelIcon name={i ? "chat" : "bed"} />
             {name}
           </button>
         ))}
@@ -81,7 +83,7 @@ export function RoomFinder() {
               !reply.facts.length &&
               reply.message.includes("?")
                 ? reply.message
-                : "Tell us about your ideal stay"}
+                : "What would make your stay special?"}
             </label>
             {!!messages.length && (
               <button
@@ -98,6 +100,7 @@ export function RoomFinder() {
             <textarea
               rows={2}
               id="stay-prompt"
+              readOnly={busy}
               onKeyDown={(e) => {
                 if (
                   e.key === "Enter" &&

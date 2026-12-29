@@ -93,10 +93,10 @@ export function StayDates({
           type="button"
           aria-haspopup="dialog"
           onClick={() => open(field)}
-          className="group flex min-w-0 cursor-pointer flex-col gap-2 text-left text-sm font-medium text-stone-700"
+          className="group"
         >
-          {fields[field]} Date
-          <span className="flex min-h-[46px] w-full items-center justify-between gap-1 rounded-md border border-stone-300 px-3 text-stone-950 transition group-hover:border-emerald-800 group-focus-visible:ring-2 group-focus-visible:ring-emerald-800">
+          {fields[field]}
+          <span>
             {label(dates[field])}
             <svg
               aria-hidden="true"
@@ -107,7 +107,7 @@ export function StayDates({
               stroke="currentColor"
               strokeWidth="1.7"
               strokeLinecap="round"
-              className="shrink-0 text-emerald-900"
+              className="date-icon"
             >
               <rect x="3" y="5" width="18" height="16" rx="3" />
               <path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1" />

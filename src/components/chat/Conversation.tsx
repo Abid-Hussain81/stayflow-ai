@@ -5,28 +5,29 @@ import { useEffect, useRef } from "react";
 import { useConcierge } from "./ConciergeProvider";
 import { RoomOptionsCard } from "./RoomOptionsCard";
 
-export function Suggestions() {
+export function Suggestions({ refine = false }: { refine?: boolean }) {
   const { setDraft } = useConcierge();
   return (
     <div className="examples">
-      {["A quiet weekend for two", "Breakfast under $200/night"].map(
-        (prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            className="text-link"
-            onClick={(e) => {
-              setDraft(prompt);
-              e.currentTarget
-                .closest("section,form")
-                ?.querySelector<HTMLElement>("textarea,input")
-                ?.focus();
-            }}
-          >
-            {prompt}
-          </button>
-        ),
-      )}
+      {(refine
+        ? ["Show me a cheaper room", "Only quiet rooms"]
+        : ["A quiet weekend for two", "A room with a balcony"]
+      ).map((prompt) => (
+        <button
+          key={prompt}
+          type="button"
+          className="text-link"
+          onClick={(e) => {
+            setDraft(prompt);
+            e.currentTarget
+              .closest("section,form")
+              ?.querySelector<HTMLElement>("textarea,input")
+              ?.focus();
+          }}
+        >
+          {prompt}
+        </button>
+      ))}
     </div>
   );
 }
@@ -66,7 +67,7 @@ export function Conversation({ onClassic }: { onClassic?: () => void }) {
             return (
               <div key={i} className="space-y-3">
                 <p>{plan.message}</p>
-                {plan.filters && <RoomOptionsCard plan={plan} />}
+                {!onClassic && plan.filters && <RoomOptionsCard plan={plan} />}
                 {plan.facts.map((fact) => (
                   <article key={fact.title} className="border-l pl-3">
                     <Link
@@ -84,6 +85,9 @@ export function Conversation({ onClassic }: { onClassic?: () => void }) {
           })}
         </div>
       ))}
+      {onClassic && messages.length > 0 && !busy && !error && (
+        <Suggestions refine />
+      )}
       {busy && (
         <p role="status" className="animate-pulse text-emerald-900">
           Checking your request…

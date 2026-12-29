@@ -1,3 +1,5 @@
+import { HotelBrand } from "@/components/layout/HotelBrand";
+import { HotelIcon } from "@/components/HotelIcon";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { DM_Sans, Lora } from "next/font/google";
@@ -33,11 +35,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Navbar />
           <div className="flex-1">{children}</div>
           <footer className="site-foot">
-            <div className="wrap line">
-              <span>Pinecrest Boutique Hotel</span>
-              <Link href="/#rooms">Rooms &amp; suites</Link>
-              <Link href="/#hotel-policies">Hotel policies</Link>
-              <small>Powered by StayFlow AI</small>
+            <div className="wrap">
+              <div className="foot-main">
+                <HotelBrand />
+                <nav aria-label="Footer">
+                  <Link href="/#rooms">Rooms &amp; suites</Link>
+                  <Link href="/#hotel-policies">Before you arrive</Link>
+                </nav>
+                <Link className="foot-book" href="/#room-search">
+                  Book your stay <HotelIcon name="arrow" size={18} />
+                </Link>
+              </div>
+              <div className="foot-credit">
+                <span>© Pinecrest Boutique Hotel</span>
+                <span>Powered by <strong>StayFlow AI</strong></span>
+              </div>
             </div>
           </footer>
           <ConciergeWidget />

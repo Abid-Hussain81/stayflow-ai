@@ -1,5 +1,8 @@
 "use client";
 
+import { Sheet } from "../Sheet";
+import { usePathname } from "next/navigation";
+import { HotelBrand } from "./HotelBrand";
 import Link from "next/link";
 import { useConcierge } from "../chat/ConciergeProvider";
 import { searchQuery } from "@/lib/search";
@@ -7,7 +10,9 @@ import { preferences } from "@/types/planner";
 import { useState } from "react";
 
 export function Navbar() {
-  const { active, context, clearHolds } = useConcierge();
+  const [menu, setMenu] = useState(false);
+  const path = usePathname();
+  const { active, context, clearHolds, setOpen } = useConcierge();
   const parsed = preferences.safeParse(context);
   const rooms = parsed.success
     ? "/rooms?" + searchQuery(parsed.data)
@@ -52,28 +57,59 @@ export function Navbar() {
   return (
     <header className="mast">
       <nav className="wrap line">
-        <Link className="brand" href="/">
-          <svg
-            width="40"
-            height="50"
-            viewBox="0 0 44 54"
-            aria-hidden="true"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            fill="none"
-          >
-            <path d="M4 46V22a18 18 0 1 1 36 0v24Z" stroke="var(--brass)" />
-            <path d="M22 49V12l-6 12 6-4 6 4-6-12M19 22l-8 11 11-6 11 6-8-11M17 30 7 43l15-8 15 8-10-13" />
-          </svg>
-          <span>
-            Pinecrest<small>Boutique Hotel</small>
-          </span>
-        </Link>
-        <Link href={rooms}>Rooms &amp; suites</Link>
-        <Link href="/#hotel-policies">Hotel policies</Link>
+        <HotelBrand />
+        <div className="links">
+          <Link href={rooms}>Rooms &amp; suites</Link>
+          <Link href="/#hotel-policies">Plan your visit</Link>
+          {!path.startsWith("/checkout") && (
+            <button className="nav-help" onClick={() => setOpen(true)}>
+              Ask Pinecrest
+            </button>
+          )}
+        </div>
         <Link className="btn" href="/#room-search">
-          Find a room
+          Book your stay
         </Link>
+        <button
+          className="menu-toggle"
+          aria-label="Open navigation"
+          aria-expanded={menu}
+          onClick={() => setMenu(true)}
+        >
+          <svg width="24" height="24" stroke="currentColor" aria-hidden="true">
+            <path d="M2 6h20M2 12h20M2 18h20" />
+          </svg>
+        </button>
+        {menu && (
+          <Sheet label="Navigation" close={() => setMenu(false)}>
+            <div className="mobile-links">
+              <button
+                className="close"
+                onClick={() => setMenu(false)}
+                aria-label="Close navigation"
+              >
+                ×
+              </button>
+              <Link href={rooms} onClick={() => setMenu(false)}>
+                Rooms &amp; suites
+              </Link>
+              <Link href="/#hotel-policies" onClick={() => setMenu(false)}>
+                Plan your visit
+              </Link>
+              {!path.startsWith("/checkout") && (
+                <button
+                  className="nav-help"
+                  onClick={() => {
+                    setMenu(false);
+                    setOpen(true);
+                  }}
+                >
+                  Ask Pinecrest
+                </button>
+              )}
+            </div>
+          </Sheet>
+        )}
       </nav>
       {(active || statusText) && (
         <div className="management" role="status">

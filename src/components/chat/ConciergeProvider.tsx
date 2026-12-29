@@ -34,6 +34,7 @@ type Message = UIMessage<unknown, { plan: Plan }>;
 
 function useSession() {
   const router = useRouter();
+  const request = useRef("");
   const source = useRef<"home" | "workspace" | "widget">("widget");
   const [reply, setReply] = useState<Plan>();
   const [offer, setOffer] = useState<Plan>();
@@ -123,19 +124,34 @@ function useSession() {
     onData(part) {
       if (part.type !== "data-plan") return;
       const plan = planSchema.parse(part.data);
+      if (source.current === "home") setDraft("");
       setContext(plan.context);
       setReply(plan);
       if (plan.filters) {
         setOffer(plan);
+        const cheapest =
+          source.current === "workspace" &&
+          plan.results.some((item) => !item.differences.length) &&
+          /^(?:please )?(?:show me |find me )?(?:a |the )?(?:cheaper|cheapest|least expensive) (?:room|option)[?.!]?$/i.test(
+            request.current,
+          );
         if (
           source.current !== "widget" &&
           window.location.pathname ===
             (source.current === "home" ? "/" : "/rooms")
         ) {
-          const path = "/rooms?" + searchQuery(plan.filters) + "&mode=ai";
+          const path =
+            "/rooms?" +
+            searchQuery(plan.filters) +
+            "&mode=ai" +
+            (cheapest ? "&lowest=1" : "");
           setSourceUrl(path);
           setOpen(false);
-          router.push(path);
+          if (source.current === "workspace") {
+            if (path !== window.location.pathname + window.location.search)
+              router.push(path, { scroll: false });
+            window.scrollTo(0, 0);
+          } else router.push(path);
         }
       } else if (
         source.current === "home" &&
@@ -149,6 +165,7 @@ function useSession() {
   function send(value = draft, origin: typeof source.current = "widget") {
     const text = value.trim();
     if (!text || busy) return;
+    request.current = text;
     source.current = origin;
     const url = window.location.pathname + window.location.search;
     const usePage = window.location.pathname === "/rooms" && sourceUrl !== url;
@@ -163,7 +180,7 @@ function useSession() {
       clearError();
       setMessages(messages.slice(0, -1));
     }
-    setDraft("");
+    if (origin !== "home") setDraft("");
     setSourceUrl(url);
     if (usePage) setContext(filters);
     void sendMessage(

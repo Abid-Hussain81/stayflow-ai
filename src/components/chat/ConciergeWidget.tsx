@@ -21,8 +21,25 @@ export function ConciergeWidget() {
           <ChatPanel close={() => setOpen(false)} />
         </Sheet>
       ) : null}
-      <button className="ask" onClick={() => setOpen(true)}>
-        Ask Pinecrest
+      <button
+        aria-label="Ask Pinecrest"
+        title="Ask Pinecrest"
+        className="ask"
+        onClick={() => setOpen(true)}
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
+        >
+          <path d="M6 17a9 9 0 1 1 6 2H9l-5 3 2-5Z" />
+          <path d="M8 9h8M8 13h5" />
+        </svg>
+        <span>Ask Pinecrest</span>
       </button>
     </>
   );
