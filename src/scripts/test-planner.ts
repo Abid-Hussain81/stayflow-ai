@@ -55,6 +55,11 @@ async function main() {
   const year = Number(today.slice(0, 4)) + 1;
   const trip = "we are two friend plaining to trip. is there any room available? during 12 aug to 16 aug " + year + "?";
   const local = { ...deps, extract: async () => { throw new Error("requires model"); } };
+  const january = await planStay({ text: "we are two friend making trip plain during 12 jan o 20 jan" }, signal, local);
+  const januaryYear = Number(today.slice(0, 4)) + Number(today.slice(5) > "01-12");
+  assert.equal(january.filters?.checkIn, januaryYear + "-01-12");
+  assert.equal(january.filters?.checkOut, januaryYear + "-01-20");
+  assert.equal(january.filters?.guests, 2);
   const group = await planStay({ text: "we are 5 friends traveling to kalam for 5 days any room?" }, signal, local);
   assert.equal(group.context.guests, 5);
   assert.match(group.message, /two rooms.*check-in/);
