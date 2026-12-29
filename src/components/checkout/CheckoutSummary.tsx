@@ -35,7 +35,7 @@ export function CheckoutSummary({
       <p className="mt-5 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
         Reservation summary
       </p>
-      <h2 className="mt-2 text-2xl font-semibold">{room.name}</h2>
+      <h2 className="mt-2 text-2xl font-semibold">{room.roomCount > 1 && room.roomCount + " × "}{room.name}</h2>
       {room.isQuietZone ? (
         <span className="mt-3 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
           Quiet Zone
@@ -62,7 +62,7 @@ export function CheckoutSummary({
       <div className="mt-5 space-y-3 text-sm">
         <div className="flex justify-between gap-4">
           <span className="text-stone-600">
-            {formatCurrency(room.nightlyRateCents)} × {room.nights}{" "}
+            {room.roomCount > 1 && room.roomCount + " rooms × "}{formatCurrency(room.nightlyRateCents)} × {room.nights}{" "}
             {room.nights === 1 ? "night" : "nights"}
           </span>
           <span>{formatCurrency(room.totalPriceCents)}</span>

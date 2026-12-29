@@ -30,10 +30,7 @@ function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
     roomSlug: searchParams.get("roomSlug") ?? "",
     checkIn: searchParams.get("checkIn") ?? "",
     checkOut: searchParams.get("checkOut") ?? "",
-    guests: Math.min(
-      4,
-      Math.max(1, Number(searchParams.get("guests") ?? 2) || 2),
-    ),
+    guests: Number(searchParams.get("guests") ?? 2),
     quotedTotal: searchParams.get("quotedTotal"),
     holdId: searchParams.get("holdId") ?? "",
   };
@@ -42,6 +39,7 @@ function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
 function heldRoom({ room, hold }: BookingHoldResultDTO): RoomAvailabilityDTO {
   return {
     ...room,
+    roomCount: hold.roomCount,
     nights: nightsBetween(hold.checkIn, hold.checkOut),
     totalPriceCents: hold.totalPriceCents,
     availableNow: 0,
@@ -329,7 +327,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
         {holdConflict ? (
           <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
             <p className="font-semibold">
-              This room was just reserved by another guest.
+              There are no longer enough rooms for this stay.
             </p>
             <Link
               className="mt-3 inline-block text-sm font-semibold underline"
@@ -356,7 +354,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
             <p className="mt-2 text-sm text-stone-600">
               {expired ? "Check availability again to continue." : holdResult
                 ? "Use a Stripe test card only. Opening checkout starts a single 31-minute payment window."
-                : "Your room will be held for 30 minutes after these details are submitted."}
+                : "Your selection will be held for 30 minutes after these details are submitted."}
             </p>
 
             <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
@@ -409,12 +407,12 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
                 disabled={isHolding || isConfirming || holdConflict || expired || priceChanged}
               >
                 {expired ? "Hold expired" : isHolding
-                  ? "Holding room..."
+                  ? "Holding selection..."
                   : isConfirming
                     ? "Opening Stripe..."
                     : holdResult
                       ? "Continue to Stripe Checkout"
-                      : "Hold room for 30 minutes"}
+                      : room.roomCount > 1 ? "Hold both rooms for 30 minutes" : "Hold room for 30 minutes"}
               </button>
             </form>
           </section>

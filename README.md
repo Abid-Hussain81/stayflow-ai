@@ -91,8 +91,12 @@ of free text. The planning model only produces typed intent and source
 selections. The server renders catalog facts, prices and availability.
 The booking service checks the displayed total under a row lock.
 
-The planner accepts whole-dollar nightly USD limits and 1?4 guests. Weekends
-run Friday through Sunday in Pacific time. "This weekend" uses the upcoming
+Classic and AI searches accept 1–8 guests. Each offer uses the minimum number
+of rooms of one type needed for the group. The nightly USD budget applies to
+the combined rate. For example, five guests need two Artisan Loft Studios
+at $210 each, or $420 per night when both are available.
+
+Weekends run Friday through Sunday in Pacific time. "This weekend" uses the upcoming
 Friday, "next weekend" the following one. A vague weekend prompts for dates.
 Without either credential the AI route fails closed and classic search
 remains available. Run `npm run test:planner` with offline model fixtures.
@@ -107,6 +111,12 @@ Run `npm run db:seed-policies` to embed the four public policies using
 falls back to the published text if the provider or database is unavailable.
 
 ## Verification and deployment notes
+
+Before deploying group bookings, apply migration
+[`0002_room_quantity.sql`](drizzle/0002_room_quantity.sql) using
+`.\scripts\setup-supabase.ps1 -MigrateOnly` with the hosted session pooler connection for a
+migration-managed database. Existing reservations default to one room.
+Skip room seeding on an existing hotel database.
 
 - Run `npm run lint`, `npx tsc --noEmit` and `npm run build`.
 - Run `npm run db:test-booking` on a test database. It creates a unique room,

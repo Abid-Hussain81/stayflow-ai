@@ -26,7 +26,7 @@ async function main() {
   };
   const room = {
     id: "823cfa2e-d1e7-49cd-a541-e330b8d5dfad", slug: "fixture", name: "Test suite",
-    totalUnits: 1, availableNow: 1, nights: 2, maxGuests: 2, nightlyRateCents: 18500,
+    roomCount: 1, totalUnits: 1, availableNow: 1, nights: 2, maxGuests: 2, nightlyRateCents: 18500,
     totalPriceCents: 37000, amenities: ["Forest Balcony"], isQuietZone: true,
     imageUrl: "/file.svg", description: "Test only",
   };
@@ -55,6 +55,17 @@ async function main() {
   const year = Number(today.slice(0, 4)) + 1;
   const trip = "we are two friend plaining to trip. is there any room available? during 12 aug to 16 aug " + year + "?";
   const local = { ...deps, extract: async () => { throw new Error("requires model"); } };
+  const group = await planStay({ text: "we are 5 friends traveling to kalam for 5 days any room?" }, signal, local);
+  assert.equal(group.context.guests, 5);
+  assert.match(group.message, /two rooms.*check-in/);
+  assert.equal(group.results.length, 0);
+  const groupStay = await planStay({ text: trip.replace("two friend", "5 friends") }, signal, {
+    ...local, search: async filters => {
+      assert.equal(filters.guests, 5);
+      return [];
+    },
+  });
+  assert.equal(readSearch(searchQuery(groupStay.filters!)).guests, 5);
   const august = await planStay({ text: trip }, signal, local);
   assert.equal(august.filters?.guests, 2);
   assert.equal(august.filters?.checkIn, year + "-08-12");

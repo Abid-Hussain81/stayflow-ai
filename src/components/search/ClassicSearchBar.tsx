@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_GUESTS } from "@/types/hotel";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -81,7 +82,7 @@ export function ClassicSearchBar({
             })
           }
         >
-          {[1, 2, 3, 4].map((guestCount) => (
+          {Array.from({ length: MAX_GUESTS }, (_, i) => i + 1).map((guestCount) => (
             <option key={guestCount} value={guestCount}>
               {guestCount} {guestCount === 1 ? "guest" : "guests"}
             </option>
@@ -111,6 +112,7 @@ export function ClassicSearchBar({
       >
         {isSearching ? "Searching..." : "Search rooms"}
       </button>
+      {currentFilters.guests > 4 && <p role="status" className="col-span-full rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-950">Each room sleeps up to 4. We’ll check for rooms of the same type and show one total for all {currentFilters.guests} guests.</p>}
       {(currentFilters.maxPrice !== undefined || !!currentFilters.amenities?.length) && (
         <div className="col-span-full flex flex-wrap items-center gap-2 text-sm">
           <span className="text-stone-600">Preferences</span>

@@ -1,3 +1,4 @@
+import { MAX_GUESTS } from "@/types/hotel";
 import { z } from "zod";
 import { roomAvailabilitySchema } from "@/types/hotel";
 
@@ -5,7 +6,7 @@ const amenity = z.string().trim().min(1).max(48).regex(/^[\p{L}\p{N} &'/-]+$/u);
 export const preferences = z.object({
   checkIn: z.iso.date(),
   checkOut: z.iso.date(),
-  guests: z.number().int().min(1).max(4),
+  guests: z.number().int().min(1).max(MAX_GUESTS),
   quietZone: z.boolean(),
   maxPrice: z.number().int().min(0).max(100000).optional(),
   amenities: z.array(amenity).max(6).optional(),

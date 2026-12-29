@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { dateFromToday, nightsBetween } from "@/lib/dates";
+import { MAX_GUESTS } from "@/types/hotel";
 import { db } from "@/db";
 import { bookings, roomTypes } from "@/db/schema";
 
@@ -56,7 +57,7 @@ function validateStay(checkIn: string, checkOut: string) {
 }
 
 function validateGuests(guests: number) {
-  if (!Number.isInteger(guests) || guests < 1) {
+  if (!Number.isInteger(guests) || guests < 1 || guests > MAX_GUESTS) {
     throw new Error("INVALID_GUEST_COUNT");
   }
 }
@@ -64,7 +65,7 @@ function validateGuests(guests: number) {
 // Count each night separately. A departure frees the unit for that night.
 function peakOccupancy(checkIn: string, checkOut: string) {
   return sql<number>`COALESCE((
-    SELECT COUNT(*)::int
+    SELECT SUM(b.room_count)::int
     FROM bookings b
     CROSS JOIN LATERAL generate_series(
       greatest(b.check_in, ${checkIn}::date)::timestamp,
@@ -75,7 +76,7 @@ function peakOccupancy(checkIn: string, checkOut: string) {
       AND b.check_in < ${checkOut}::date AND b.check_out > ${checkIn}::date
       AND (b.status = 'CONFIRMED' OR (b.status = 'HOLD' AND b.expires_at > NOW()))
     GROUP BY night.day
-    ORDER BY COUNT(*) DESC LIMIT 1
+    ORDER BY SUM(b.room_count) DESC LIMIT 1
   ), 0)`;
 }
 
@@ -89,9 +90,9 @@ function ownedHold(holdId: string, ownerHash: string) {
 }
 
 function guestHold(row: typeof bookings.$inferSelect) {
-  const { id, roomTypeId, guestName, guestEmail, guestsCount, checkIn, checkOut,
+  const { id, roomTypeId, guestName, guestEmail, roomCount, guestsCount, checkIn, checkOut,
     specialRequests, totalPriceCents, status, expiresAt, createdAt } = row;
-  return { id, roomTypeId, guestName, guestEmail, guestsCount, checkIn, checkOut,
+  return { id, roomTypeId, guestName, guestEmail, roomCount, guestsCount, checkIn, checkOut,
     specialRequests, totalPriceCents, status, expiresAt, createdAt };
 }
 
@@ -99,7 +100,7 @@ export async function checkRoomAvailability(params: AvailabilityParams) {
   validateGuests(params.guests);
   const { nights } = validateStay(params.checkIn, params.checkOut);
 
-  const conditions = [sql`${roomTypes.maxGuests} >= ${params.guests}`];
+  const conditions = [sql`${roomTypes.maxGuests} * ${roomTypes.totalUnits} >= ${params.guests}`];
 
   if (params.maxNightlyRateCents !== undefined) {
     if (
@@ -137,16 +138,19 @@ export async function checkRoomAvailability(params: AvailabilityParams) {
 
   return rows
     .map((room) => {
+      const roomCount = Math.ceil(params.guests / room.maxGuests);
       const availableNow = room.totalUnits - room.occupiedUnits;
 
       return {
         ...room,
+        roomCount,
         availableNow,
         nights,
-        totalPriceCents: room.nightlyRateCents * nights,
+        totalPriceCents: room.nightlyRateCents * nights * roomCount,
       };
     })
-    .filter((room) => room.availableNow > 0);
+    .filter((room) => room.availableNow >= room.roomCount &&
+      (params.maxNightlyRateCents === undefined || room.nightlyRateCents * room.roomCount <= params.maxNightlyRateCents));
 }
 
 export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
@@ -168,20 +172,18 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
       throw new Error("ROOM_NOT_FOUND");
     }
 
-    if (input.guestsCount > room.maxGuests) {
-      throw new Error("GUEST_COUNT_EXCEEDS_ROOM_CAPACITY");
-    }
+    const roomCount = Math.ceil(input.guestsCount / room.maxGuests);
 
     const [occupancy] = await tx
       .select({ occupied: peakOccupancy(input.checkIn, input.checkOut) })
       .from(roomTypes)
       .where(eq(roomTypes.id, room.id));
 
-    if (room.totalUnits - occupancy.occupied <= 0) {
+    if (room.totalUnits - occupancy.occupied < roomCount) {
       throw new Error("ROOM_UNAVAILABLE_OR_HELD");
     }
 
-    if (room.nightlyRateCents * nights !== input.expectedTotalCents) {
+    if (room.nightlyRateCents * nights * roomCount !== input.expectedTotalCents) {
       throw new Error("PRICE_CHANGED");
     }
 
@@ -197,10 +199,11 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
         specialRequests: input.specialRequests?.trim() || null,
         guestName: input.guestName.trim(),
         guestEmail: input.guestEmail.trim(),
+        roomCount,
         guestsCount: input.guestsCount,
         checkIn: input.checkIn,
         checkOut: input.checkOut,
-        totalPriceCents: room.nightlyRateCents * nights,
+        totalPriceCents: room.nightlyRateCents * nights * roomCount,
         status: "HOLD",
         expiresAt,
       })
@@ -237,7 +240,7 @@ export async function getRoomHold(holdId: string, ownerHash: string) {
     hold: guestHold(result.hold),
     room: {
       ...result.room,
-      nightlyRateCents: result.hold.totalPriceCents / nightsBetween(result.hold.checkIn, result.hold.checkOut),
+      nightlyRateCents: result.hold.totalPriceCents / result.hold.roomCount / nightsBetween(result.hold.checkIn, result.hold.checkOut),
     },
     roomName: result.roomName,
     roomSlug: result.roomSlug,

@@ -99,8 +99,7 @@ function RoomSearchContent({
             Rooms &amp; Suites
           </h1>
           <p className="mt-3 max-w-2xl text-stone-600">
-            Refine your stay, compare the full room details, and proceed to a
-            30-minute exclusive hold.
+            Compare stay totals and hold your choice for 30 minutes.
           </p>
         </header>
 
@@ -109,7 +108,10 @@ function RoomSearchContent({
             compact
             filters={draftFilters}
             isSearching={isLoading}
-            onChange={setDraftFilters}
+            onChange={next => {
+              setDraftFilters(next);
+              if (next.guests !== draftFilters.guests) submitFilters(next);
+            }}
             onSubmit={submitFilters}
           />
         </div>

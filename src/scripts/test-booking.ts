@@ -23,7 +23,7 @@ async function main() {
     create: async (params: Stripe.Checkout.SessionCreateParams) => {
       const session = {
         ...params, id: "cs_test_" + randomUUID(), status: "open", payment_status: "unpaid",
-        currency: "usd", amount_total: params.line_items![0].price_data!.unit_amount!,
+        currency: "usd", amount_total: params.line_items![0].price_data!.unit_amount! * params.line_items![0].quantity!,
         url: "https://checkout.stripe.com/test/" + params.client_reference_id,
         livemode: false, payment_intent: "pi_test",
       } as unknown as Stripe.Checkout.Session;
@@ -56,6 +56,20 @@ async function main() {
     };
     assert.equal(await available(14999), 0);
     assert.equal(await available(15000), 2);
+    const group = { ...input, guestsCount: 3, expectedTotalCents: 60000 };
+    const groupRooms = await service.checkRoomAvailability({ ...dates, guests: 3 });
+    assert.equal(groupRooms.find(r => r.id === id)?.roomCount, 2);
+    await assert.rejects(service.createRoomHold({ ...group, expectedTotalCents: 30000 }, owner), /PRICE_CHANGED/);
+    const pair = await service.createRoomHold(group, owner);
+    assert.equal(pair.hold.roomCount, 2);
+    assert.equal(await available(), 0);
+    await assert.rejects(service.createRoomHold(input, other), /ROOM_UNAVAILABLE/);
+    await payments.startCheckout(pair.hold.id, owner, "", stripe, origin);
+    const groupSession = [...sessions.values()][0];
+    assert.equal(groupSession.amount_total, 60000);
+    assert.equal(await payments.settlePayment({ ...groupSession, status: "expired" }, stripe), "expired");
+    sessions.clear();
+    assert.equal(await available(), 2);
     await assert.rejects(service.createRoomHold({ ...input, checkIn: dateFromToday(-1) }, owner), /INVALID_STAY/);
     await assert.rejects(service.checkRoomAvailability({ ...dates, checkOut: dates.checkIn, guests: 2 }), /INVALID_STAY/);
     await assert.rejects(service.createRoomHold({ ...input, expectedTotalCents: 29999 }, owner), /PRICE_CHANGED/);

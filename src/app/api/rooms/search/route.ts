@@ -1,3 +1,4 @@
+import { MAX_GUESTS } from "@/types/hotel";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -7,7 +8,7 @@ import { differences } from "@/lib/room-matching";
 const searchSchema = z.object({
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  guests: z.coerce.number().int().min(1).max(4).default(2),
+  guests: z.coerce.number().int().min(1).max(MAX_GUESTS).default(2),
   maxPrice: z.coerce.number().int().min(0).max(100000).optional(),
   roomId: z.uuid().optional(),
   quietZone: z.enum(["true", "false"]).optional(),

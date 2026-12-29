@@ -5,12 +5,14 @@ import { formatStayDate } from "@/lib/dates";
 export function BookingConfirmed({
   bookingId,
   roomName,
+  roomCount,
   checkIn,
   checkOut,
   guestName,
 }: {
   bookingId: string;
   roomName: string;
+  roomCount: number;
   checkIn: string;
   checkOut: string;
   guestName: string;
@@ -27,7 +29,7 @@ export function BookingConfirmed({
         Demo reservation confirmed
       </h1>
       <p className="mt-4 text-stone-600">
-        Thank you, {guestName}. A confirmation has been recorded for {roomName}.
+        Thank you, {guestName}. A confirmation has been recorded for {roomCount > 1 && roomCount + " × "}{roomName}.
       </p>
 
       <dl className="mt-8 grid gap-4 rounded-2xl bg-stone-50 p-5 text-left text-sm">

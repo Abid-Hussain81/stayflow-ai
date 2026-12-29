@@ -35,10 +35,10 @@ export async function startCheckout(
           client_reference_id: holdId,
           metadata: { holdId, app: "stayflow" },
           line_items: [{
-            quantity: 1,
+            quantity: hold.roomCount,
             price_data: {
               currency: "usd",
-              unit_amount: hold.totalPriceCents,
+              unit_amount: hold.totalPriceCents / hold.roomCount,
               product_data: {
                 name,
                 description: hold.checkIn + " to " + hold.checkOut + " / Guests: " + hold.guestsCount,
@@ -102,7 +102,7 @@ export async function settlePayment(session: PaymentSession, stripe = stripeClie
 export async function paymentStatus(holdId: string, ownerHash: string) {
   const [record] = await db.select({
     status: bookings.status, session: bookings.stripeSessionId,
-    bookingId: bookings.id, roomName: roomTypes.name, guestName: bookings.guestName,
+    bookingId: bookings.id, roomCount: bookings.roomCount, roomName: roomTypes.name, guestName: bookings.guestName,
     checkIn: bookings.checkIn, checkOut: bookings.checkOut,
   }).from(bookings).innerJoin(roomTypes, eq(roomTypes.id, bookings.roomTypeId))
     .where(and(eq(bookings.id, holdId), eq(bookings.ownerHash, ownerHash)));

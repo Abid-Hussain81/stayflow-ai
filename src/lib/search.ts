@@ -6,7 +6,7 @@ export function readSearch(params: URLSearchParams): SearchFilters {
   return {
     checkIn: params.get("checkIn") || dateFromToday(1),
     checkOut: params.get("checkOut") || dateFromToday(3),
-    guests: Math.min(4, Math.max(1, Number(params.get("guests")) || 2)),
+    guests: Number(params.get("guests") ?? 2),
     quietZone: params.get("quietZone") === "true",
     amenities: params.getAll("amenity").slice(0, 6),
     maxPrice: Number.isInteger(maxPrice) && maxPrice >= 0 ? maxPrice : undefined,

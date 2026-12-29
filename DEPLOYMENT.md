@@ -4,6 +4,20 @@ Use a dedicated demo project with fictional guest data. The commands below
 are for a future deployment. Only the final deploy command publishes the app.
 Run PowerShell from `D:\StayFlow-AI`. Keep your existing `.env.local` unchanged.
 
+## Upgrade an existing StayFlow database
+
+For a Supabase project previously initialized with this script, use the
+session pooler URI on port 5432 and enter the database password separately.
+Run this from the updated checkout before publishing the group booking code.
+
+```powershell
+.\scripts\setup-supabase.ps1 -MigrateOnly
+```
+
+This applies pending Drizzle migrations and skips the demo seed. Migration
+0002 adds `bookings.room_count` with a default of one for existing bookings.
+The remaining setup instructions are for a new project.
+
 ## 1. Create an empty hosted database
 
 1. Open [Supabase New Project](https://supabase.com/dashboard/new). Choose
@@ -13,7 +27,7 @@ Run PowerShell from `D:\StayFlow-AI`. Keep your existing `.env.local` unchanged.
    in its API settings or disable automatic exposure of new tables before migrating.
    See [Supabase API security](https://supabase.com/docs/guides/api/securing-your-api).
 3. In **Connect**, choose **Session pooler** on port **5432**. Copy the URI
-   and replace the password placeholder with the URL-encoded database password.
+   unchanged. The setup script asks separately for the raw database password.
    Keep the username, host and database supplied by Supabase. You will also need
    the separate **Transaction pooler** URI on port **6543** for the app.
    [Connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
@@ -26,25 +40,10 @@ bookings or guest records. The first migration installs the vector extension.
 
 ```powershell
 Set-Location D:\StayFlow-AI
-$secret = Read-Host 'Paste Supabase session pooler URI (5432)' -AsSecureString
-$previous = $env:DATABASE_URL
-try {
-    $env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $secret).Password
-    $target = $null
-    if (-not [Uri]::TryCreate($env:DATABASE_URL, [UriKind]::Absolute, [ref]$target) -or
-        $target.Scheme -notin @('postgres','postgresql') -or
-        $target.Host -notlike '*.pooler.supabase.com' -or $target.Port -ne 5432) {
-        throw 'Expected a Supabase session pooler URI on port 5432.'
-    }
-    npm run db:migrate
-    if ($LASTEXITCODE -ne 0) { throw 'Migration failed. Stop here.' }
-    npm run db:seed-rooms
-    if ($LASTEXITCODE -ne 0) { throw 'Room seed failed. Stop here.' }
-} finally {
-    $env:DATABASE_URL = $previous
-    Remove-Variable secret, target, previous
-}
+.\scripts\setup-supabase.ps1
 ```
+
+Use `-CheckOnly` for a connection check without migrations or seeding. The script ignores the password field in the copied URI and encodes the separately entered database password automatically.
 
 In Supabase SQL Editor, apply this additional protection to the new tables
 and check the counts. The server uses the pooler's database owner connection.

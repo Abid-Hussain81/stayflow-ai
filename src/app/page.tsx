@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { RoomCard } from "@/components/search/RoomCard";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -7,8 +7,6 @@ import { hotelPolicies } from "@/data/policies";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { roomTypes } from "@/db/schema";
-import { roomImage } from "@/data/rooms";
-import { formatCurrency } from "@/lib/format";
 
 const highlights = [
   {
@@ -124,52 +122,9 @@ async function FeaturedRooms() {
   return (
     <div className="mt-10 grid gap-6 md:grid-cols-2">
       {rooms.map((room) => (
-        <article
-          className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm"
-          key={room.slug}
-        >
-          <div className="relative h-72">
-            <Image
-              alt={room.name}
-              className="object-cover"
-              fill
-              sizes="(max-width: 768px) 100vw, 50vw"
-              src={roomImage(room)}
-            />
-          </div>
-          <div className="p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-2xl font-semibold">{room.name}</h3>
-                <p className="mt-2 text-sm leading-6 text-stone-600">
-                  {room.description}
-                </p>
-              </div>
-              <p className="shrink-0 text-right text-lg font-semibold">
-                {formatCurrency(room.nightlyRateCents)}
-                <span className="block text-xs font-normal text-stone-500">
-                  nightly
-                </span>
-              </p>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {room.amenities.map((amenity) => (
-                <span
-                  className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-700"
-                  key={amenity}
-                >
-                  {amenity}
-                </span>
-              ))}
-            </div>
-            <Link
-              className="mt-6 inline-flex rounded-xl border border-stone-300 px-5 py-3 text-sm font-semibold transition hover:border-emerald-900 hover:text-emerald-900"
-              href="#room-search"
-            >
-              Check Dates
-            </Link>
-          </div>
-        </article>
+        <RoomCard key={room.slug} room={room}>
+          <Link href="#room-search" className="block rounded-xl bg-emerald-950 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-emerald-800">Check dates →</Link>
+        </RoomCard>
       ))}
     </div>
   );

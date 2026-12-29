@@ -44,6 +44,7 @@ export const bookings = pgTable(
     specialRequests: text("special_requests"),
     guestName: text("guest_name").notNull(),
     guestEmail: text("guest_email").notNull(),
+    roomCount: integer("room_count").notNull().default(1),
     guestsCount: integer("guests_count").notNull(),
     checkIn: date("check_in").notNull(),
     checkOut: date("check_out").notNull(),

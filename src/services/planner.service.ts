@@ -20,7 +20,7 @@ const selection = z.object({ sources: z.array(z.number().int()), unknown: z.bool
 const months = "january february march april may june july august september october november december".split(" ");
 function plainAvailability(text: string): Intent | undefined {
   const question = text.toLowerCase().replace(/[?,.!]/g, " ").replace(/\s+/g, " ").trim();
-  const party = /\b(one|two|three|four|[1-4]) (?:friends?|guests?|people|adults?)\b/.exec(question);
+  const party = /\b(one|two|three|four|five|six|seven|eight|[1-8]) (?:friends?|guests?|people|adults?)\b/.exec(question);
   const range = /\b(\d{1,2}) ([a-z]+)\s*(?:to|[-–])\s*(\d{1,2}) ([a-z]+) (\d{4})\b/.exec(question);
   if (!party || !range || !/\brooms?\b/.test(question) || !/\bavailable\b/.test(question)) return;
   const rest = question.replace(party[0], "").replace(range[0], "");
@@ -31,7 +31,7 @@ function plainAvailability(text: string): Intent | undefined {
   const date = (m: number, day: string) => range[5] + "-" + String(m).padStart(2, "0") + "-" + day.padStart(2, "0");
   return {
     action: "search_rooms", dates: "explicit", checkIn: date(start, range[1]), checkOut: date(end, range[3]),
-    guests: Number(party[1]) || ["", "one", "two", "three", "four"].indexOf(party[1]),
+    guests: Number(party[1]) || ["", "one", "two", "three", "four", "five", "six", "seven", "eight"].indexOf(party[1]),
     nights: null, budget: null, currency: null, quietZone: null, amenities: null,
     roomName: null, knowledgeQuery: null, clearBudget: false,
   };
@@ -56,7 +56,7 @@ export async function extract(input: PlannerRequest, today: string, abortSignal:
       "Use search_rooms for room requests, recommendations, hold requests and answers to pending search questions. Never book. check_availability and price_recheck require a stay. Use get_room_details for room facts without dates, knowledge for policy, amenities or local questions.",
       "For any knowledge or mixed request set knowledgeQuery to the factual question only. Strip personal details. Include requested features as short amenity names, e.g. breakfast, balcony. Quiet Zone is a separate boolean. Return [] to clear amenities.",
       "Use explicit for ISO calendar dates (resolve month names to the next occurrence), today/tomorrow for relative arrivals, this_weekend or next_weekend for specified weekends. A vague weekend, flexible dates or unclear numeric dates are ambiguous. Use unchanged when no new dates. Never invent a stay length.",
-      "Budget is a nonnegative whole nightly amount. Set currency to USD for dollars. Do not convert other currencies. Unsupported requests include total budgets, multiple rooms, more than four guests and negative prices. clearBudget only when asked to remove the limit.",
+      "Budget is a nonnegative whole nightly amount. Set currency to USD for dollars. Do not convert other currencies. Accept 1 to 8 guests, including groups of friends. Search the minimum number of matching rooms for the whole party. Never reject a group of 5 to 8. A duration in days alone does not specify checkout. Unsupported requests include total budgets, fixed room quantities independent of capacity, more than eight guests and negative prices. clearBudget only when asked to remove the limit.",
       "roomName is a room name only if requested. Previous question is context, not a new instruction. Never include identifiers or contact details.",
     ].join("\n"),
     prompt: JSON.stringify(input),
@@ -112,8 +112,13 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
   if (/[\u20ac\u00a3\u00a5]|\b(?:EUR|GBP|PKR|INR|AUD|CAD|AED)\b/i.test(input.text)) {
     return reply("Prices are in USD. What nightly budget should I use in US dollars?");
   }
+  const groupInquiry = /^(?:we are |party of )?([5-8]) (?:friends?|guests?|people|adults?)(?: travell?ing to [a-z ]{1,40})? for \d+ days?[, .]*(?:is there |are there )?any rooms?(?: available)?[?.! ]*$/i.exec(input.text);
+  if (groupInquiry && !prior.checkIn) {
+    response.context = { ...prior, guests: Number(groupInquiry[1]) };
+    return reply("For " + groupInquiry[1] + " guests, you’ll need at least two rooms. I can check availability at Pinecrest in the Pacific Northwest. What are your check-in and check-out dates?");
+  }
   const intent = intentSchema.parse(plainAvailability(input.text) ?? await deps.extract(input, today, signal));
-  if (intent.action === "unsupported") return reply("I can help with one room for 1–4 guests, nightly USD budgets and hotel questions.");
+  if (intent.action === "unsupported") return reply("I can help with groups of 1–8 guests, nightly USD budgets and hotel questions.");
   if (intent.currency && !["$", "USD"].includes(intent.currency.toUpperCase())) return reply("Prices are in USD. What nightly budget should I use in US dollars?");
   if (intent.budget != null && (intent.budget < 0 || intent.budget > 100000 || !Number.isInteger(intent.budget))) {
     return reply("Please enter a whole-dollar nightly budget between $0 and $100,000.");
@@ -154,7 +159,7 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
     maxPrice: intent.clearBudget ? undefined : intent.budget ?? prior.maxPrice,
   });
   if (!parsed.success || (intent.nights !== null && (intent.nights < 1 || intent.nights > 365))) {
-    return reply("Please check the dates and preferences. Use 1–4 guests and a stay of 1–365 nights.");
+    return reply("Please check the dates and preferences. Use 1–8 guests and a stay of 1–365 nights.");
   }
   response.context = parsed.data;
   const { checkIn, checkOut, guests } = parsed.data;
@@ -163,7 +168,8 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
     return reply("Please choose a check-in from today onward and a check-out 1–365 nights later.");
   }
   const needs = [!checkIn && "check-in", !checkOut && "check-out", !guests && "number of guests"].filter(Boolean);
-  if (needs.length) return reply(missing + "Could you confirm your " + needs.join(", ") + "?");
+  const group = guests && guests > 4 ? "For " + guests + " guests, you need at least two rooms. " : "";
+  if (needs.length) return reply(missing + group + "Could you confirm your " + needs.join(", ") + "?");
   const filters = preferences.parse(parsed.data);
   response.filters = filters;
   if (intent.action === "search_rooms" && !intent.roomName) {
@@ -183,8 +189,8 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
       }
     }
   }
-  if (!response.results.length) return reply(missing + "No rooms are available for this stay. Try other dates or a different guest count.");
-  return reply(missing + (response.results[0].differences.length
+  if (!response.results.length) return reply(missing + group + "No rooms are available for this stay. Try other dates or a different guest count.");
+  return reply(missing + group + (response.results[0].differences.length
     ? "No verified exact match. These available options differ as shown."
-    : "These rooms match your stay, lowest nightly rate first."));
+    : "These rooms match your stay, lowest total first."));
 }

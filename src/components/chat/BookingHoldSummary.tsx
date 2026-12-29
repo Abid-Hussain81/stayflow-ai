@@ -41,7 +41,7 @@ export function BookingHoldSummary({ result, onBrowse }: BookingHoldSummaryProps
       <p className="text-xs font-semibold uppercase tracking-[0.16em]">
         Room held
       </p>
-      <h3 className="mt-1 font-semibold">{result.roomName}</h3>
+      <h3 className="mt-1 font-semibold">{result.hold.roomCount > 1 && result.hold.roomCount + " × "}{result.roomName}</h3>
       <p className="mt-2 text-sm">
         {formatCurrency(result.hold.totalPriceCents)} total ·{" "}
         {formatCountdown(remainingSeconds)} remaining

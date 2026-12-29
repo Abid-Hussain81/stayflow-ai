@@ -15,6 +15,13 @@
       "when": 1798436578867,
       "tag": "0001_breezy_hellion",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798530763810,
+      "tag": "0002_room_quantity",
+      "breakpoints": true
     }
   ]
 }

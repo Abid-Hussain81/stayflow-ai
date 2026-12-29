@@ -1,5 +1,6 @@
 "use client";
 
+import { RoomCard } from "./RoomCard";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -64,12 +65,12 @@ function RoomDetailInspector({
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
                 {room.isQuietZone ? "Quiet Zone Suite" : "Boutique Suite"}
               </p>
-              <h2 className="mt-2 text-3xl font-semibold">{room.name}</h2>
+              <h2 className="mt-2 text-3xl font-semibold">{room.roomCount > 1 && room.roomCount + " × "}{room.name}</h2>
             </div>
             <p className="text-right text-lg font-semibold">
               {formatCurrency(room.nightlyRateCents)}
               <span className="block text-xs font-normal text-stone-500">
-                per night
+                per room / night
               </span>
             </p>
           </div>
@@ -80,7 +81,7 @@ function RoomDetailInspector({
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
               <span className="block text-xs text-stone-500">Max occupancy</span>
               <span className="mt-1 block font-semibold">
-                Up to {room.maxGuests} guests
+                Up to {room.maxGuests * room.roomCount} guests
               </span>
             </div>
             <div className="rounded-2xl border border-stone-200 bg-white p-4">
@@ -121,7 +122,7 @@ function RoomDetailInspector({
             </p>
             <div className="mt-3 flex items-end justify-between gap-4">
               <p className="text-sm text-stone-500">
-                {room.nights} × {formatCurrency(room.nightlyRateCents)}
+                {room.roomCount} × {room.nights} × {formatCurrency(room.nightlyRateCents)}
               </p>
               <p className="text-2xl font-semibold">
                 {formatCurrency(room.totalPriceCents)}
@@ -132,7 +133,7 @@ function RoomDetailInspector({
               type="button"
               onClick={() => onSelect(room)}
             >
-              Select Room &amp; Proceed to Checkout
+              Continue to checkout
             </button>
           </div>
         </div>
@@ -179,7 +180,7 @@ export function RoomGrid({
       <div className="rounded-3xl border border-stone-200 bg-white p-10 text-center">
         <h2 className="text-2xl font-semibold">No rooms available</h2>
         <p className="mt-3 text-stone-600">
-          Try different dates or remove the Quiet Zone filter.
+          We couldn’t fit your party in rooms of the same type. Try different dates or adjust your filters.
         </p>
       </div>
     );
@@ -187,77 +188,13 @@ export function RoomGrid({
 
   return (
     <>
-      <div className="grid gap-6 md:grid-cols-2">
-        {rooms.map((room) => (
-          <article
-            className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm"
-            key={room.id}
-          >
-            <div className="relative h-64">
-              <Image
-                alt={room.name}
-                className="object-cover"
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
-                src={roomImage(room)}
-              />
-              <span className="absolute bottom-4 left-4 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-stone-900">
-                {room.availableNow} available
-              </span>
-            </div>
-
-            <div className="p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-semibold">{room.name}</h2>
-                  <p className="mt-1 text-sm text-stone-500">
-                    Up to {room.maxGuests} guests
-                    {room.isQuietZone ? " · Quiet Zone" : ""}
-                  </p>
-                </div>
-                <p className="text-right text-lg font-semibold">
-                  {formatCurrency(room.nightlyRateCents)}
-                  <span className="block text-xs font-normal text-stone-500">
-                    per night
-                  </span>
-                </p>
-              </div>
-
-              <p className="mt-4 text-sm leading-6 text-stone-600">
-                {room.description}
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {room.amenities.map((amenity) => (
-                  <span
-                    className="rounded-full bg-stone-100 px-3 py-1 text-xs text-stone-700"
-                    key={amenity}
-                  >
-                    {amenity}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-6 flex items-end justify-between border-t border-stone-200 pt-5">
-                <div>
-                  <p className="text-xs text-stone-500">
-                    {room.nights} {room.nights === 1 ? "night" : "nights"}
-                  </p>
-                  <p className="mt-1 text-xl font-semibold">
-                    {formatCurrency(room.totalPriceCents)} total
-                  </p>
-                </div>
-                <button
-                  className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold transition hover:border-emerald-900 hover:text-emerald-900"
-                  type="button"
-                  onClick={() => setSelectedRoom(room)}
-                >
-                  View Details &amp; Select
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+      <section aria-label="Available rooms" className="space-y-5">
+        <p role="status" className="font-medium text-stone-700">{rooms.length} {rooms.length === 1 ? "option" : "options"} for {guests} {guests === 1 ? "guest" : "guests"} · {formatStayDate(checkIn)} – {formatStayDate(checkOut)}</p>
+        {rooms.map(room => <RoomCard key={room.id} room={room} offer={room}>
+          <button type="button" onClick={() => onSelect(room)} className="rounded-xl bg-emerald-950 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-800">Select {room.roomCount > 1 ? room.roomCount + " rooms" : "room"} →</button>
+          <button type="button" onClick={() => setSelectedRoom(room)} className="text-center text-sm font-medium text-emerald-900 underline underline-offset-4">View room details</button>
+        </RoomCard>)}
+      </section>
 
       {selectedRoom ? (
         <RoomDetailInspector

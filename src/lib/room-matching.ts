@@ -3,7 +3,7 @@ import type { RoomAvailabilityDTO, SearchFilters } from "@/types/hotel";
 export function differences(room: RoomAvailabilityDTO, filters: SearchFilters) {
   const notes: string[] = [];
   if (filters.quietZone && !room.isQuietZone) notes.push("Outside the Quiet Zone");
-  if (filters.maxPrice !== undefined && room.nightlyRateCents > filters.maxPrice * 100) {
+  if (filters.maxPrice !== undefined && room.nightlyRateCents * room.roomCount > filters.maxPrice * 100) {
     notes.push("Above your nightly budget");
   }
   for (const requested of filters.amenities ?? []) {

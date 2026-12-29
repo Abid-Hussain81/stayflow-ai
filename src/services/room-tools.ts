@@ -35,7 +35,7 @@ export async function searchRooms(input: z.input<typeof stay>, load = checkAvail
   const rooms = await load(filters);
   const ranked = rooms.map(room => ({ room, differences: differences(room, filters) }))
     .sort((a, b) => a.differences.length - b.differences.length ||
-      a.room.nightlyRateCents - b.room.nightlyRateCents);
+      a.room.totalPriceCents - b.room.totalPriceCents);
   const exact = ranked.filter(result => !result.differences.length);
   return exact.length ? exact.slice(0, 8) : ranked.slice(0, 3);
 }

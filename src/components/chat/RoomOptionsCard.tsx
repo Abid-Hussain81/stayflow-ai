@@ -1,11 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import { RoomCard } from "@/components/search/RoomCard";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { roomImage } from "@/data/rooms";
 import { formatStayDate } from "@/lib/dates";
-import { formatCurrency } from "@/lib/format";
 import { checkoutPath } from "@/lib/room-matching";
 import { searchQuery } from "@/lib/search";
 import { parseBookingHoldResult, type RoomAvailabilityDTO, type SearchFilters } from "@/types/hotel";
@@ -52,12 +50,12 @@ function HoldAction({ room, filters }: { room: RoomAvailabilityDTO; filters: Sea
   }
   if (holds[key]) return <BookingHoldSummary result={holds[key]} onBrowse={() => setOpen(false)} />;
   return <>
-    <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-      <Link href={key} onClick={() => setOpen(false)} className="rounded-lg bg-emerald-950 px-3 py-2 text-white">
-        {stale ? "Review availability" : "Review room"}
+    <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+      <Link href={key} onClick={() => setOpen(false)} className="rounded-lg bg-emerald-950 px-4 py-3 text-white">
+        {stale ? "Review availability" : room.roomCount > 1 ? "Review rooms" : "Review room"}
       </Link>
       {!stale && <button type="button" className="py-2 text-emerald-900 underline" aria-expanded={form}
-        onClick={() => setForm(!form)}>{form ? "Cancel" : "Hold room"}</button>}
+        onClick={() => setForm(!form)}>{form ? "Cancel" : room.roomCount > 1 ? "Hold rooms" : "Hold room"}</button>}
     </div>
     {form && !stale && <form onSubmit={hold} className="space-y-2">
       <p className="text-xs">Details go directly to reservations. No payment is taken.</p>
@@ -82,19 +80,9 @@ export function RoomOptionsCard({ plan }: { plan: Plan }) {
       <Link href={"/rooms?" + searchQuery(f)} onClick={() => setOpen(false)} className="font-semibold underline">Edit search</Link>
     </div>
     {plan.results.map(({room, differences}) => (
-      <article key={room.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
-        <div className="relative h-32">
-          <Image alt={room.name} src={roomImage(room)} fill sizes="(max-width: 520px) 90vw, 420px" className="object-cover" />
-        </div>
-        <div className="space-y-2 p-3">
-          <h3 className="text-base font-semibold leading-tight">{room.name}</h3>
-          <p className="text-xs leading-5 text-stone-600">{dates} · Sleeps {room.maxGuests} · {room.availableNow} available</p>
-          <p className="text-xs leading-5 text-emerald-900">{[...room.amenities, room.isQuietZone && "Quiet Zone"].filter(Boolean).join(" · ")}</p>
-          {differences.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs leading-5 text-amber-950">{differences.join(" · ")}</p>}
-          <p><strong>{formatCurrency(room.totalPriceCents)} total</strong> · {formatCurrency(room.nightlyRateCents)}/night</p>
-          <HoldAction room={room} filters={f} />
-        </div>
-      </article>
+      <RoomCard key={room.id} room={room} offer={room} notes={differences}>
+        <HoldAction room={room} filters={f} />
+      </RoomCard>
     ))}
   </div>;
 }

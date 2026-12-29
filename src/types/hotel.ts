@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const MAX_GUESTS = 8;
+
 export interface RoomAvailabilityDTO {
   id: string;
   slug: string;
@@ -11,6 +13,7 @@ export interface RoomAvailabilityDTO {
   isQuietZone: boolean;
   amenities: string[];
   imageUrl: string;
+  roomCount: number;
   availableNow: number;
   nights: number;
   totalPriceCents: number;
@@ -21,6 +24,7 @@ export interface BookingHoldDTO {
   roomTypeId: string;
   guestName: string;
   guestEmail: string;
+  roomCount: number;
   guestsCount: number;
   checkIn: string;
   checkOut: string;
@@ -32,7 +36,7 @@ export interface BookingHoldDTO {
 }
 
 export interface BookingHoldResultDTO {
-  room: Omit<RoomAvailabilityDTO, "availableNow" | "nights" | "totalPriceCents">;
+  room: Omit<RoomAvailabilityDTO, "roomCount" | "availableNow" | "nights" | "totalPriceCents">;
   hold: BookingHoldDTO;
   roomName: string;
   roomSlug: string;
@@ -54,7 +58,7 @@ export const holdInputSchema = z.object({
   guestName: z.string().trim().min(1).max(120),
   guestEmail: z.string().trim().email().max(254),
   specialRequests: z.string().trim().max(1000).optional(),
-  guestsCount: z.number().int().min(1).max(4),
+  guestsCount: z.number().int().min(1).max(MAX_GUESTS),
   checkIn: z.iso.date(),
   checkOut: z.iso.date(),
 });
@@ -70,6 +74,7 @@ export const roomAvailabilitySchema = z.object({
   isQuietZone: z.boolean(),
   amenities: z.array(z.string()),
   imageUrl: z.string(),
+  roomCount: z.number().int().positive(),
   availableNow: z.number().int().positive(),
   nights: z.number().int().positive().max(365),
   totalPriceCents: z.number().int().nonnegative(),
@@ -80,6 +85,7 @@ export const bookingHoldSchema = z.object({
   roomTypeId: z.string(),
   guestName: z.string(),
   guestEmail: z.string(),
+  roomCount: z.number().int().positive(),
   guestsCount: z.number(),
   checkIn: z.string(),
   checkOut: z.string(),
@@ -91,7 +97,7 @@ export const bookingHoldSchema = z.object({
 });
 
 export const bookingHoldResultSchema = z.object({
-  room: roomAvailabilitySchema.omit({ availableNow: true, nights: true, totalPriceCents: true }),
+  room: roomAvailabilitySchema.omit({ roomCount: true, availableNow: true, nights: true, totalPriceCents: true }),
   hold: bookingHoldSchema,
   roomName: z.string(),
   roomSlug: z.string(),
@@ -101,7 +107,7 @@ export const bookingHoldResultSchema = z.object({
 export const availabilityInputSchema = z.object({
   checkIn: z.iso.date(),
   checkOut: z.iso.date(),
-  guests: z.number().int().min(1).max(4),
+  guests: z.number().int().min(1).max(MAX_GUESTS),
   quietZoneOnly: z.boolean().optional(),
   maxPrice: z.number().int().nonnegative().max(100000).optional(),
 });
