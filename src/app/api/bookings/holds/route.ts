@@ -59,6 +59,7 @@ export async function POST(request: Request) {
       if (
         [
           "ROOM_UNAVAILABLE_OR_HELD",
+          "PRICE_CHANGED",
           "GUEST_COUNT_EXCEEDS_ROOM_CAPACITY",
         ].includes(error.message)
       ) {
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
       }
     }
 
-    console.error("Room hold failed", error);
+    console.error("Room hold failed");
     return NextResponse.json(
       { error: "ROOM_HOLD_FAILED" },
       { status: 500 },
