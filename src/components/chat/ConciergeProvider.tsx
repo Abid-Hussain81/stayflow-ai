@@ -130,7 +130,7 @@ function useSession() {
         return;
       const plan = planSchema.parse(part.data);
       if (source.current === "home") setDraft("");
-      setContext(plan.context);
+      if (!plan.exploratory) setContext(plan.context);
       setReply(plan);
       if (plan.filters) {
         setOffer(plan);
@@ -186,7 +186,7 @@ function useSession() {
       {
         body: {
           context: filters,
-          lastQuestion: usePage ? undefined : question?.slice(0, 500),
+          lastQuestion: usePage || reply?.exploratory ? undefined : question?.slice(0, 500),
         },
       },
     );

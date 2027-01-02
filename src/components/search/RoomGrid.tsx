@@ -1,4 +1,5 @@
 "use client";
+import { sleepingCapacity } from "@/lib/occupancy";
 
 import { useState } from "react";
 import { formatStayDate } from "@/lib/dates";
@@ -23,12 +24,16 @@ export function RoomGrid({
 }) {
   const [room, choose] = useState<RoomAvailabilityDTO>();
 
+  const capacity = room && sleepingCapacity(room);
   return (
     <section className="results" id="matches" aria-label="Available rooms">
       {!results.length && (
         <div className="empty" role="status">
           <h2>No rooms available</h2>
-          <p>Try other dates or remove a preference in Edit search.</p>
+          <p>
+            No suitable sleeping arrangement was confirmed for this search. Try
+            other dates or edit your preferences.
+          </p>
         </div>
       )}
       {results.map(({ room: item, differences }) => (
@@ -55,7 +60,9 @@ export function RoomGrid({
             <div className="room-copy">
               <h2>{room.name}</h2>
               <p className="spec">
-                Sleeps {room.maxGuests} per room
+                {capacity
+                  ? "Sleeps " + capacity + " per room"
+                  : "Sleeping capacity unknown"}
                 {room.isQuietZone && " · Quiet Zone"} ·{" "}
                 {formatCurrency(room.nightlyRateCents)} per room / night
               </p>

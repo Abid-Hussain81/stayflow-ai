@@ -1,3 +1,4 @@
+import { standardPlaces } from "@/lib/occupancy";
 import Stripe from "stripe";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -38,6 +39,7 @@ async function main() {
   const dates = { checkIn: dateFromToday(30), checkOut: dateFromToday(32) };
   const middle = dateFromToday(31);
   const id = randomUUID();
+  standardPlaces.set("test-" + id, 2);
   let inserted = false;
   try {
     await db.insert(roomTypes).values({
@@ -60,6 +62,11 @@ async function main() {
     const groupRooms = await service.checkRoomAvailability({ ...dates, guests: 3 });
     assert.equal(groupRooms.find(r => r.id === id)?.roomCount, 2);
     await assert.rejects(service.createRoomHold({ ...group, expectedTotalCents: 30000 }, owner), /PRICE_CHANGED/);
+    await assert.rejects(service.createRoomHold({ ...group, children: 2 }, owner), /SLEEPING_ARRANGEMENT_UNCONFIRMED/);
+    standardPlaces.delete("test-" + id);
+    assert.equal(await available(), 0);
+    await assert.rejects(service.createRoomHold(input, owner), /SLEEPING_ARRANGEMENT_UNCONFIRMED/);
+    standardPlaces.set("test-" + id, 2);
     const pair = await service.createRoomHold(group, owner);
     assert.equal(pair.hold.roomCount, 2);
     assert.equal(await available(), 0);
@@ -131,6 +138,7 @@ async function main() {
         await db.delete(roomTypes).where(eq(roomTypes.id, id));
       }
     } finally {
+      standardPlaces.delete("test-" + id);
       await closeDatabase();
     }
   }

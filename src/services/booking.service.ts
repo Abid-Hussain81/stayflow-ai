@@ -1,3 +1,4 @@
+import { validatePartyAllocation } from "@/lib/occupancy";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { dateFromToday, nightsBetween } from "@/lib/dates";
@@ -11,6 +12,7 @@ export interface AvailabilityParams {
   checkIn: string;
   checkOut: string;
   guests: number;
+  children?: number;
   maxNightlyRateCents?: number;
   quietZoneOnly?: boolean;
 }
@@ -22,6 +24,7 @@ export interface RoomHoldInput {
   guestName: string;
   guestEmail: string;
   guestsCount: number;
+  children?: number;
   checkIn: string;
   checkOut: string;
 }
@@ -137,8 +140,9 @@ export async function checkRoomAvailability(params: AvailabilityParams) {
     .orderBy(roomTypes.nightlyRateCents);
 
   return rows
-    .map((room) => {
-      const roomCount = Math.ceil(params.guests / room.maxGuests);
+    .flatMap((room) => {
+      const roomCount = validatePartyAllocation(room, params.guests, params.children);
+      if (!roomCount) return [];
       const availableNow = room.totalUnits - room.occupiedUnits;
 
       return {
@@ -172,7 +176,8 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
       throw new Error("ROOM_NOT_FOUND");
     }
 
-    const roomCount = Math.ceil(input.guestsCount / room.maxGuests);
+    const roomCount = validatePartyAllocation(room, input.guestsCount, input.children);
+    if (!roomCount) throw new Error("SLEEPING_ARRANGEMENT_UNCONFIRMED");
 
     const [occupancy] = await tx
       .select({ occupied: peakOccupancy(input.checkIn, input.checkOut) })

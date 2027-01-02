@@ -14,6 +14,7 @@
     "db:studio": "drizzle-kit studio",
     "db:test-booking": "tsx src/scripts/test-booking.ts",
     "db:seed-policies": "tsx src/scripts/seed-policies.ts",
+    "test:p0": "tsx src/scripts/test-p0.ts",
     "test:planner": "tsx src/scripts/test-planner.ts",
     "test:policies": "tsx src/scripts/test-policies.ts",
     "db:seed-rooms": "tsx src/db/seed-rooms.ts"

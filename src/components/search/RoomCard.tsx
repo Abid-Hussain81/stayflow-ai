@@ -1,4 +1,5 @@
 "use client";
+import { sleepingCapacity } from "@/lib/occupancy";
 import { HotelIcon } from "@/components/HotelIcon";
 import { useState } from "react";
 import Image from "next/image";
@@ -36,6 +37,7 @@ export function Photo({ room }: Pick<Props, "room">) {
 
 export function RoomCard({ room, offer, children, notes }: Props) {
   const count = offer?.roomCount ?? 1;
+  const capacity = sleepingCapacity(room);
   return (
     <article className={offer ? "listing" : "suite"}>
       <Photo room={room} />
@@ -46,8 +48,10 @@ export function RoomCard({ room, offer, children, notes }: Props) {
         </h3>
         <p className="spec">
           <HotelIcon name="guests" size={16} />
-          Sleeps {room.maxGuests}
-          {count > 1 && " per room · " + count * room.maxGuests + " total"}
+          {capacity ? "Sleeps " + capacity : "Sleeping capacity unknown"}
+          {capacity &&
+            count > 1 &&
+            " per room · " + count * capacity + " total"}
           {room.isQuietZone && (
             <span className="quiet-label">
               <HotelIcon name="moon" size={15} />

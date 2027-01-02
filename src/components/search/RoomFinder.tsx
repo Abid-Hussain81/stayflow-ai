@@ -4,6 +4,7 @@ import { HotelIcon } from "@/components/HotelIcon";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { ClassicSearchBar } from "./ClassicSearchBar";
 import { useConcierge } from "@/components/chat/ConciergeProvider";
+import { Comparison } from "../chat/Comparison";
 import Link from "next/link";
 import { VoiceInput } from "../chat/Composer";
 import { Suggestions } from "@/components/chat/Conversation";
@@ -124,6 +125,7 @@ export function RoomFinder() {
           {!busy && !error && reply && !reply.filters && (
             <div className="home-answer" role="status">
               <p>{reply.message}</p>
+              <Comparison preview={reply.comparison} />
               {reply.facts.map((fact) => (
                 <div key={fact.title}>
                   <Link href={fact.source} className="text-link">

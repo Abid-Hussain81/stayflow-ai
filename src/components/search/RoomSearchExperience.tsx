@@ -138,6 +138,9 @@ function RoomSearchContent({
     edit(true);
   }
   const preferences = [
+    filters.children
+      ? filters.children + (filters.children === 1 ? " child" : " children")
+      : null,
     filters.quietZone && "Quiet Zone",
     filters.maxPrice != null && "Up to $" + filters.maxPrice + "/night",
     ...(filters.amenities ?? []),
