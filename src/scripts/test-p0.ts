@@ -96,6 +96,20 @@ async function main() {
       assert.equal(cleared.filters?.maxPrice, undefined);
       assert.equal(cleared.filters?.guests, 3);
     }
+    const saved = { ...dates, guests: 2, maxPrice: 250, quietZone: true };
+    const high = await turn("Compare $1,000/night, keep my budget", saved, {});
+    assert.equal(high.comparison?.filters.maxPrice, 1000);
+    assert.deepEqual(high.context, saved);
+    const resize = await turn("Keep my budget and change to three adults", saved, {
+      guests: 3, adults: 3, children: 0, budget: 400, clearBudget: true,
+    });
+    assert.equal(resize.filters?.guests, 3);
+    assert.equal(resize.filters?.maxPrice, 250);
+    const hypothetical = await turn("What if we bring three adults? Keep my budget", saved, {
+      guests: 3, adults: 3, children: 0,
+    });
+    assert.equal(hypothetical.comparison?.filters.guests, 3);
+    assert.deepEqual(hypothetical.context, saved);
     const adult = await turn(
       "Can three adults stay in the Canopy Suite?",
       {},
@@ -146,6 +160,19 @@ async function main() {
       null,
     );
     assert.equal(validatePartyAllocation(canopy, 3, 2), null);
+    const repeat = await turn("Only quiet rooms please", family.context, {
+      guests: 3, quietZone: true,
+    });
+    assert.equal(repeat.filters?.children, 1);
+    const oneAdult = await turn("One adult and four children", saved, {
+      guests: 5, adults: 1, children: 4,
+    });
+    assert.equal(oneAdult.results.length, 0);
+    const inconsistent = await turn("Three guests", saved, {
+      guests: 3, adults: 3, children: 1,
+    });
+    assert.equal(inconsistent.filters, undefined);
+    assert.deepEqual(inconsistent.context, saved);
     const policy = await turn("Can I get a crib?", family.context, {
       action: "knowledge",
       knowledgeQuery: "crib",

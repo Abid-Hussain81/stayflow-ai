@@ -70,7 +70,7 @@ export async function extract(input: PlannerRequest, today: string, abortSignal:
       "For any knowledge or mixed request set knowledgeQuery to the factual question only. Strip personal details. Include requested features as short amenity names, e.g. breakfast, balcony. Quiet Zone is a separate boolean. Return [] to clear amenities.",
       "Use explicit for ISO calendar dates (resolve month names to the next occurrence), today/tomorrow for relative arrivals, this_weekend or next_weekend for specified weekends. A vague weekend, flexible dates or unclear numeric dates are ambiguous. Use unchanged when no new dates. Never invent a stay length.",
       "Budget is a nonnegative whole nightly amount. Set currency to USD for dollars. Do not convert other currencies. Accept 1 to 8 guests, including groups of friends. Search the minimum number of matching rooms for the whole party. Never reject a group of 5 to 8. A duration in days alone does not specify checkout. Unsupported requests include total budgets, fixed room quantities independent of capacity, more than eight guests and negative prices. clearBudget only when asked to remove the limit.",
-      "Use scope compare for hypothetical or exploratory changes, including what-if questions and requests to keep the original criteria. Extract only the alternative values. Use scope commit otherwise. Never repeat a previous hypothetical as a change. Include every adult and child in guests. Return adults and children (including infants) as counts when stated, null if unspecified. If the guest says three adults, set guests and adults to 3 and children to 0.",
+      "Use scope compare for hypothetical or exploratory changes, including what-if questions and requests to keep the original criteria. Extract only the alternative values. Use scope commit for explicit party edits that keep only the budget unchanged, and for other committed changes. Never repeat a previous hypothetical as a change. Include every adult and child in guests. Return adults and children (including infants) as counts when stated, null if unspecified. If the guest says three adults, set guests and adults to 3 and children to 0.",
       "roomName is a room name only if requested. Previous question is context, not a new instruction. Never include identifiers or contact details.",
     ].join("\n"),
     prompt: JSON.stringify(input),
@@ -115,8 +115,8 @@ function resolveDates(intent: Intent, prior: Plan["context"], today: string) {
 // A comparison may run the same verified tools but never carries a navigation
 // target or a replacement for the guest's active search.
 function comparisonBudget(text: string, active?: number) {
-  const amounts = [...text.matchAll(/(?:\$|USD\s*)\s*(\d+(?:\.\d+)?)/gi)]
-    .map(match => Number(match[1]));
+  const amounts = [...text.matchAll(/(?:\$|USD\s*)\s*(\d+(?:,\d{3})*(?:\.\d+)?)/gi)]
+    .map(match => Number(match[1].replaceAll(",", "")));
   const alternatives = [...new Set(amounts.filter(amount => amount !== active))];
   return alternatives.length === 1 ? alternatives[0] : undefined;
 }
@@ -127,7 +127,9 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
   if (input.lastQuestion) input.lastQuestion = redact(input.lastQuestion);
   const today = dateFromToday(0);
   const prior = input.context ?? {};
-  const exploratory = /\b(?:compar(?:e|ing|ison)|what if|what would|what else (?:is|would be) available (?:at|for|up to)|hypothetical(?:ly)?|suppose|just exploring|without (?:changing|updating)|(?:keep(?:ing)?|retain(?:ing)?|preserv(?:e|ing)) (?:my |our |the )?(?:original |current |existing |saved |active )?(?:budget|limit|cap|\$\d+)|(?:do not|don't|don’t) (?:change|update|raise|save|apply))\b/i.test(input.text);
+  const preserveBudget = /\b(?:keep(?:ing)?|retain(?:ing)?|preserv(?:e|ing)) (?:my |our |the )?(?:original |current |existing |saved |active )?(?:budget|limit|cap|\$\d+)\b/i.test(input.text);
+  const hypothetical = /\b(?:compar(?:e|ing|ison)|what if|what would|what else (?:is|would be) available (?:at|for|up to)|hypothetical(?:ly)?|suppose|just exploring|without (?:changing|updating)|(?:do not|don't|don’t) (?:change|update|raise|save|apply))\b/i.test(input.text);
+  const exploratory = hypothetical || preserveBudget;
   const response: Plan = { context: prior, message: "", facts: [], results: [] };
   let comparing = exploratory;
   function reply(message: string): Plan {
@@ -158,6 +160,15 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
   } : plainAvailability(input.text, today) ?? await retryUnavailable(
     () => deps.extract(input, today, signal), signal,
   ));
+  // Keeping a limit while editing the party is a real change to the party only.
+  if (preserveBudget && !hypothetical && intent.scope !== "compare" &&
+      alternative === undefined && (intent.guests != null || intent.adults != null) &&
+      /\b(?:change|update|set|make|switch)\b/i.test(input.text) &&
+      /\b(?:guests?|adults?|people|children|kids?)\b/i.test(input.text)) {
+    comparing = false;
+    intent.budget = null;
+    intent.clearBudget = false;
+  }
   comparing ||= intent.scope === "compare";
   if (comparing && alternative !== undefined) {
     if (!Number.isInteger(alternative)) return reply("Please enter a whole-dollar nightly budget.");
@@ -207,7 +218,8 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
   }
   // A total-only request always uses standard places. Never assign a child-only bed by inference.
   const explicitParty = intent.adults != null || intent.children != null;
-  const children = intent.children ?? (intent.guests != null || intent.adults != null ? undefined : prior.children);
+  const sameParty = intent.adults == null && (intent.guests == null || intent.guests === prior.guests);
+  const children = intent.children ?? (sameParty ? prior.children : undefined);
   const total = intent.adults != null ? intent.adults + (children ?? 0) : intent.guests ?? prior.guests;
   if ((explicitParty && intent.guests != null && total !== intent.guests) ||
       (children != null && (total == null || total <= children)) ||
