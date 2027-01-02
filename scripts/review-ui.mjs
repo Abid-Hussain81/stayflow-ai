@@ -214,7 +214,8 @@ assert.ok(
         await suite.scrollIntoViewIfNeeded();
         assert.ok(
           await suite.evaluate((card) => {
-            const link = card.querySelector('a[href="#room-search"]');
+            const link = card.querySelector('a[href^="/rooms/"]');
+            if (!link) return false;
             return [".photo", "h3", ".rate strong"].every((selector) => {
               const { x, y, width, height } = card
                 .querySelector(selector)
@@ -229,8 +230,75 @@ assert.ok(
         );
       }
       await suites.first().click({ position: { x: 48, y: 48 } });
-      await p.waitForURL(/#room-search$/);
+      await p.waitForURL(/rooms\/garden-courtyard-king/);
+      await p.locator(".stay-quote").waitFor();
+      assert.match(await p.locator(".stay-quote").innerText(), /370\.00/);
+      assert.equal(await p.locator(".room-facts li").count(), 4);
+      await shot("room-detail");
+      assert.ok(await p.locator(".room-gallery img").evaluateAll(images =>
+        images.length === 4 && images.every(i => i.complete && i.naturalWidth > 0)
+      ));
+      await p.screenshot({ path: "review/v3/after/" + width + "-room-full.jpg", fullPage: true, quality: 90 });
+      await p.getByRole("button", { name: "Next photo" }).click();
+      await p.getByText("2 / 3", { exact: false }).waitFor();
+      await p.getByRole("button", { name: "Previous photo" }).click();
+      const countButton = (name) => p.getByRole("button", { name, exact: true });
+      const party = async (adults, children) => {
+        assert.deepEqual(await p.locator(".party-row output").allTextContents(), [String(adults), String(children)]);
+        const url = new URL(p.url()).searchParams;
+        assert.equal(Number(url.get("guests")), adults + children);
+        assert.equal(Number(url.get("children")), children);
+      };
+      assert.ok(await countButton("Decrease children").isDisabled());
+      await countButton("Increase adults").click();
+      await party(3, 0);
+      await p.locator(".stay-quote").filter({ hasText: "740.00" }).waitFor();
+      await countButton("Increase children").click();
+      await party(3, 1);
+      assert.ok(await countButton("Increase adults").isDisabled());
+      assert.ok(await countButton("Increase children").isDisabled());
+      await countButton("Decrease adults").click();
+      await party(2, 1);
+      await countButton("Decrease adults").click();
+      await party(1, 1);
+      assert.ok(await countButton("Decrease adults").isDisabled());
+      assert.ok(await countButton("Increase children").isDisabled());
+      await countButton("Increase adults").click();
+      await party(2, 1);
+      await p.getByText("Review this stay").click();
+      await p.waitForURL(/roomId=/);
+      const selected = new URL(p.url()).searchParams;
+      assert.equal(selected.get("children"), "1");
+      assert.equal(selected.get("guests"), "3");
+      await p.locator(".listing").waitFor();
+      assert.equal(await p.locator(".listing").count(), 1);
+      assert.match(await p.locator(".listing").innerText(), /Garden Courtyard King/);
+      await p.getByText("Review & confirm").click();
+      await p.getByText("Confirm & continue to checkout").waitFor();
+      assert.equal(new URL(p.url()).pathname, "/rooms");
+      await p.keyboard.press("Escape");
       await p.goBack();
+      await p.locator(".stay-quote").filter({hasText:"740.00"}).waitFor();
+      await p.locator(".stay-panel .group").first().click();
+      const availableDays = p.locator(".stay-picker[open] button.rdp-day_button:enabled:not([aria-disabled=true])");
+      await availableDays.first().click();
+      await availableDays.first().click();
+      await p.getByRole("button", { name: "Apply dates" }).click();
+      await p.locator(".stay-quote").filter({hasText:"370.00"}).waitFor();
+      const overCapacity = new URL(p.url());
+      overCapacity.searchParams.set("guests", "5");
+      overCapacity.searchParams.set("children", "4");
+      await p.goto(overCapacity.href);
+      await p.locator(".party-warning").waitFor();
+      await party(1, 4);
+      assert.equal(await p.getByText("Review this stay").count(), 0);
+      for (const n of [3, 2, 1]) {
+        await countButton("Decrease children").click();
+        await party(1, n);
+      }
+      await p.locator(".stay-quote").filter({hasText:"185.00"}).waitFor();
+      await p.goto(origin);
+      await suites.first().waitFor();
       await p.evaluate(() => window.scrollTo(0, 0));
       await p.screenshot({
         path: "review/v3/after/" + width + "-full.jpg",
@@ -256,7 +324,7 @@ assert.ok(
           )
           .first()
           .click();
-        await p.getByText("Apply dates").click();
+        await p.getByRole("button", { name: "Apply dates" }).click();
         await p.locator(".finder .group").first().click();
       }
       assert.equal(

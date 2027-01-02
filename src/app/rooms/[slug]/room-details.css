@@ -1,0 +1,112 @@
+.room-overview { padding-block: 22px 72px; }
+.room-overview h1 { font-size: clamp(30px, 4vw, 48px); margin-block: 8px 12px; }
+.room-specs, .room-gallery figcaption { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.room-specs svg { color: var(--action); }
+.room-specs svg + svg { margin-left: 10px; }
+.room-layout {
+  margin-top: 24px;
+  display: grid;
+  gap: 28px 40px;
+  grid-template-columns: minmax(0, 1fr) minmax(390px, 35%);
+  align-items: start;
+}
+.room-gallery, .room-facts { grid-column: 1; }
+.room-frame {
+  aspect-ratio: 1.85;
+  position: relative;
+  background: var(--line);
+  border-radius: var(--panel);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+}
+.room-frame span { position: absolute; inset-inline: 0; text-align: center; }
+.room-frame button {
+  position: relative;
+  border-radius: 50%;
+  background: var(--paper);
+  width: 44px;
+  color: var(--navy);
+  font-size: 28px;
+  box-shadow: var(--lift);
+}
+.room-gallery figcaption { margin-top: 14px; font-size: 13px; flex-wrap: wrap; padding-inline: 4px; }
+.room-gallery figcaption button { width: 80px; height: 54px; position: relative; overflow: hidden; border-radius: 9px; }
+.room-gallery [aria-pressed=true] { outline: 2px solid var(--action); outline-offset: 2px; }
+.room-gallery figcaption span { margin-left: auto; }
+.room-overview .stay-panel {
+  background: var(--paper);
+  box-shadow: var(--lift);
+  border: 1px solid var(--line);
+  border-radius: var(--panel);
+  padding: 24px;
+  grid-area: 1 / 2 / span 2;
+  display: grid;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.stay-panel h2 { font: 500 14px/1.5 var(--font-body); letter-spacing: normal; }
+.stay-panel strong { color: var(--navy); }
+.stay-panel h2 strong, .stay-quote strong:last-child { font-size: 24px; }
+.stay-panel .bar { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.stay-panel .bar .group { padding: 10px; font-size: 13px; }
+.stay-panel .bar .group span { font-size: 14px; }
+.stay-panel .bar .group svg { display: none; }
+.stay-panel small { text-align: center; font-size: 13px; }
+.stay-quote { border-top: 1px solid var(--line); padding-top: 16px; }
+.stay-quote .line { margin-top: 6px; font-size: 17px; }
+.room-facts h2 { font-size: 24px; margin-bottom: 10px; }
+.room-facts p { color: var(--muted); line-height: 1.65; }
+.room-facts ul { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block: 20px 26px; }
+.room-facts li::before { content: "✓"; color: var(--action); margin-right: 8px; }
+@media (max-width: 900px) {
+  .room-layout { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .room-overview .stay-panel { grid-area: auto; padding: 16px; gap: 12px; }
+  .room-frame { aspect-ratio: 1.5; }
+  .room-overview { padding-block: 8px 40px; }
+  .room-specs, .room-facts li { font-size: 14px; }
+  .room-gallery figcaption button { width: 56px; height: 44px; }
+  .room-gallery figcaption span { font-size: 11px; }
+}
+@media (max-width: 380px) {
+  .stay-panel .bar { grid-template-columns: minmax(0, 1fr); }
+  .room-gallery figcaption span { margin-left: 0; }
+}
+
+.stay-party {
+  border: 1px solid var(--line);
+  border-radius: var(--control);
+  overflow: hidden;
+}
+.party-summary, .party-summary span { display: flex; align-items: center; gap: 8px; }
+.party-summary {
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--tint);
+  color: var(--navy);
+  font-weight: 600;
+}
+.party-summary svg { color: var(--action); }
+.party-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 44px 40px 44px;
+  margin-inline: 14px;
+  padding-block: 6px;
+}
+.party-row + .party-row { border-top: 1px solid var(--line); }
+.party-row button {
+  border: 1px solid #a8c4ef;
+  color: var(--action);
+  background: var(--paper);
+  border-radius: 50%;
+  font: 500 22px/1 var(--font-body);
+}
+.party-row button:enabled:hover { background: var(--tint); border-color: var(--action); }
+.party-row button:disabled { background: #f6f8fb; color: #9aaabe; border-color: var(--line); }
+.party-row output { text-align: center; font-size: 17px; font-weight: 700; color: var(--navy); }
+.stay-party p { font-size: 13px; padding: 5px 14px 12px; }
+.stay-party .party-warning { padding-block: 10px; background: #fff7e7; color: var(--warning); }

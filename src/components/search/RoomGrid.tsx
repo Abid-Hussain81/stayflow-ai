@@ -17,7 +17,9 @@ export function RoomGrid({
   results,
   filters,
   onSelect,
+  reviewFirst = false,
 }: {
+  reviewFirst?: boolean;
   results: Plan["results"];
   filters: SearchFilters;
   onSelect: (room: RoomAvailabilityDTO) => void;
@@ -40,12 +42,12 @@ export function RoomGrid({
       )}
       {results.map(({ room: item, differences }) => (
         <RoomCard key={item.id} room={item} offer={item} notes={differences}>
-          <button className="btn" onClick={() => onSelect(item)}>
-            Select {item.roomCount > 1 ? item.roomCount + " rooms" : "room"}
+          <button className="btn" onClick={() => reviewFirst ? choose(item.id) : onSelect(item)}>
+            {reviewFirst ? "Review & confirm" : "Select " + (item.roomCount > 1 ? item.roomCount + " rooms" : "room")}
           </button>
-          <button className="text-link" onClick={() => choose(item.id)}>
+          {!reviewFirst && <button className="text-link" onClick={() => choose(item.id)}>
             Room details
-          </button>
+          </button>}
         </RoomCard>
       ))}
       {room && (
@@ -93,7 +95,7 @@ export function RoomGrid({
                 {formatCurrency(room.totalPriceCents)}
               </strong>
               <button className="btn" onClick={() => onSelect(room)}>
-                Continue to checkout
+                {reviewFirst ? "Confirm & continue to checkout" : "Continue to checkout"}
               </button>
             </div>
           </footer>
