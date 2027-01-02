@@ -10,7 +10,7 @@ import { Suspense, type ComponentProps } from "react";
 import { RoomFinder } from "@/components/search/RoomFinder";
 import { policies } from "@/data/policies";
 import { connection } from "next/server";
-import { db } from "@/db";
+import { getDatabase } from "@/db";
 import { roomTypes } from "@/db/schema";
 
 const arrivalTopics: Record<
@@ -137,17 +137,20 @@ export default function Home() {
   );
 }
 
-async function FeaturedRooms() {
-  await connection();
-  const rooms = await db
+async function loadFeaturedRooms() {
+  return getDatabase()
     .select()
     .from(roomTypes)
     .orderBy(roomTypes.nightlyRateCents)
-    .limit(4)
-    .catch((error) => {
-      logSearchFailure("catalog", error);
-      return null;
-    });
+    .limit(4);
+}
+
+async function FeaturedRooms() {
+  await connection();
+  const rooms = await loadFeaturedRooms().catch((error) => {
+    logSearchFailure("catalog", error);
+    return null;
+  });
   if (!rooms?.length) {
     return (
       <p className="mt-8 text-stone-600">

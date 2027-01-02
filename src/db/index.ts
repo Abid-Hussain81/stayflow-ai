@@ -1,25 +1,27 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-
+import { databaseUrl } from "../lib/database-config";
 import * as schema from "./schema";
 
-const connectionString = process.env.DATABASE_URL;
-
-if (!connectionString) {
-  throw new Error("DATABASE_URL is required");
+function openDatabase() {
+  const url = databaseUrl();
+  const client = postgres(url.href, {
+    max: process.env.NODE_ENV === "production" ? 1 : 10,
+    prepare: false,
+    ssl: url.hostname.includes("supabase") ? "require" : false,
+  });
+  return { client, db: drizzle(client, { schema }) };
 }
 
-const hostname = new URL(connectionString).hostname;
-const isSupabase = hostname.includes("supabase");
+let connection: ReturnType<typeof openDatabase> | undefined;
 
-const client = postgres(connectionString, {
-  max: process.env.NODE_ENV === "production" ? 1 : 10,
-  prepare: false,
-  ssl: isSupabase ? "require" : false,
-});
-
-export const db = drizzle(client, { schema });
+export function getDatabase() {
+  connection ??= openDatabase();
+  return connection.db;
+}
 
 export async function closeDatabase() {
-  await client.end({ timeout: 5 });
+  const current = connection;
+  connection = undefined;
+  await current?.client.end({ timeout: 5 });
 }

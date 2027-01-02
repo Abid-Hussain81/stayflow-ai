@@ -60,14 +60,14 @@ const INITIAL_ROOMS = [
 ] as const;
 
 async function seedRooms() {
-  const [{ closeDatabase, db }, { roomTypes }] = await Promise.all([
+  const [{ closeDatabase, getDatabase }, { roomTypes }] = await Promise.all([
     import("@/db"),
     import("@/db/schema"),
   ]);
 
   for (const preset of INITIAL_ROOMS) {
     const room = { ...preset, imageUrl: roomImage(preset) };
-    await db
+    await getDatabase()
       .insert(roomTypes)
       .values({ ...room, amenities: [...room.amenities] })
       .onConflictDoUpdate({

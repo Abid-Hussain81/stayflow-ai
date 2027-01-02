@@ -39,6 +39,7 @@ export function HoldAction({
           checkIn: filters.checkIn,
           checkOut: filters.checkOut,
           guestsCount: filters.guests,
+          children: filters.children,
           roomTypeId: room.id,
           expectedTotalCents: room.totalPriceCents,
           guestName: values.get("name"),
@@ -49,9 +50,11 @@ export function HoldAction({
       if (res.status === 409) {
         setStale(true);
         setError(
-          data.error === "PRICE_CHANGED"
-            ? "The rate changed. Review the new total before holding."
-            : "This room is no longer available. Select another room.",
+          data.error === "SLEEPING_ARRANGEMENT_UNCONFIRMED"
+            ? "Sleeping arrangements could not be verified. Please choose a different room."
+            : data.error === "PRICE_CHANGED"
+              ? "The rate changed. Review the new total before holding."
+              : "This room is no longer available. Select another room.",
         );
         return;
       }

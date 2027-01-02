@@ -74,6 +74,7 @@ export function ClassicSearchBar({
             updateFilters({
               ...currentFilters,
               guests: Number(event.target.value),
+              children: undefined,
             })
           }
         >

@@ -1,4 +1,5 @@
 "use client";
+import { sleepingCapacity } from "@/lib/occupancy";
 
 import { useState } from "react";
 import { Photo } from "../search/RoomCard";
@@ -49,7 +50,7 @@ export function CheckoutSummary({
             <dd>{guests}</dd>
           </div>
           <div>
-            <dt>Rooms · sleeps {room.maxGuests} each</dt>
+            <dt>Rooms · sleeps {sleepingCapacity(room) ?? "unknown"} each</dt>
             <dd>{room.roomCount}</dd>
           </div>
           <div>

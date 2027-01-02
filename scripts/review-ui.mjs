@@ -6,7 +6,7 @@ import http from "node:http";
 import assert from "node:assert/strict";
 assert.ok(
   ["localhost", "127.0.0.1"].includes(
-    new URL(process.env.DATABASE_URL).hostname,
+    new URL(process.env.VERCEL_ENV === "preview" ? process.env.PREVIEW_DATABASE_URL : process.env.DATABASE_URL).hostname,
   ),
 );
 (async () => {
@@ -109,50 +109,74 @@ assert.ok(
         ).json()
       ).rooms;
       assert.ok(refinedRooms.length && refinedRooms.length < rooms.length);
+      const comparisonText =
+        "Compare $400/night options while keeping my $250 limit.";
+      const comparisonUrl =
+        origin +
+        "/api" +
+        path
+          .replace("rooms?", "rooms/search?")
+          .replace("maxPrice=250", "maxPrice=400");
+      const previewRooms = (await (await p.request.get(comparisonUrl)).json())
+        .rooms;
+      const preview = {
+        message:
+          "Comparing up to $400/night. Your $250/night limit is unchanged.",
+        context: filters,
+        exploratory: true,
+        facts: [],
+        results: [],
+        comparison: {
+          filters: { ...filters, maxPrice: 400 },
+          results: previewRooms.map((room) => ({ room, differences: [] })),
+        },
+      };
       const requests = [];
       await p.route("**/api/chat", (r) => {
         const body = r.request().postDataJSON();
         requests.push(body);
         const answer =
-          body.text === "When can I check in?"
-            ? {
-                message: "Here’s what Pinecrest confirms.",
-                context: {},
-                results: [],
-                facts: [
-                  {
-                    title: "Check-in and late checkout",
-                    source: "/#hotel-policies",
-                    content: "Check-in begins at 3:00 PM.",
-                  },
-                ],
-              }
-            : body.text === "Under $1 per night"
+          body.text === comparisonText
+            ? preview
+            : body.text === "When can I check in?"
               ? {
-                  ...plan,
-                  context: { ...filters, maxPrice: 1 },
-                  filters: { ...filters, maxPrice: 1 },
+                  message: "Here’s what Pinecrest confirms.",
+                  context: {},
                   results: [],
-                  message: "No rooms are available for this stay.",
+                  facts: [
+                    {
+                      title: "Check-in and late checkout",
+                      source: "/#hotel-policies",
+                      content: "Check-in begins at 3:00 PM.",
+                    },
+                  ],
                 }
-              : body.text === "Under $200 per night"
+              : body.text === "Under $1 per night"
                 ? {
                     ...plan,
-                    filters: refinedFilters,
-                    context: refinedFilters,
-                    results: refinedRooms.map((room) => ({
-                      room,
-                      differences: [],
-                    })),
+                    context: { ...filters, maxPrice: 1 },
+                    filters: { ...filters, maxPrice: 1 },
+                    results: [],
+                    message: "No rooms are available for this stay.",
                   }
-                : body.text === "Another weekend"
+                : body.text === "Under $200 per night"
                   ? {
-                      message: "Which dates would you like?",
-                      context: filters,
-                      results: [],
-                      facts: [],
+                      ...plan,
+                      filters: refinedFilters,
+                      context: refinedFilters,
+                      results: refinedRooms.map((room) => ({
+                        room,
+                        differences: [],
+                      })),
                     }
-                  : plan;
+                  : body.text === "Another weekend"
+                    ? {
+                        message: "Which dates would you like?",
+                        context: filters,
+                        results: [],
+                        facts: [],
+                      }
+                    : plan;
         return r.fulfill({
           headers: {
             "content-type": "text/event-stream",
@@ -189,8 +213,11 @@ assert.ok(
               const { x, y, width, height } = card
                 .querySelector(selector)
                 .getBoundingClientRect();
-              return document.elementFromPoint(x + width / 2, y + height / 2)
-                ?.closest("a") === link;
+              return (
+                document
+                  .elementFromPoint(x + width / 2, y + height / 2)
+                  ?.closest("a") === link
+              );
             });
           }),
         );
@@ -313,6 +340,25 @@ assert.ok(
       const send = p.getByRole("button", { name: "Send", exact: true });
       const box = await send.boundingBox();
       assert.ok(box && box.y + box.height <= p.viewportSize().height);
+      const committed = p.url();
+      await p.fill(".composer input", comparisonText);
+      await send.click();
+      const previewList = p.getByRole("list", { name: "Temporary comparison" });
+      await previewList.waitFor();
+      assert.match(await previewList.innerText(), /Penthouse.*390/);
+      assert.equal(await previewList.locator("button, a").count(), 0);
+      assert.equal(p.url(), committed);
+      await p.fill(".composer input", "Show my current rooms");
+      await send.click();
+      await previewList.waitFor({ state: "detached" });
+      await p.locator('.columns[aria-busy="false"]').waitFor();
+      assert.equal(requests.at(-1).context.maxPrice, 250);
+      assert.equal(requests.at(-1).lastQuestion, undefined);
+      assert.equal(p.url(), committed);
+      assert.equal(
+        await p.locator(".listing").filter({ hasText: "Penthouse" }).count(),
+        0,
+      );
       assert.equal(await p.locator(".transcript .preview").count(), 0);
       await p.locator(".refine-history summary").click();
       assert.ok(
@@ -441,7 +487,7 @@ assert.ok(
         await p.waitForSelector(".listing");
         assert.ok(p.url().includes("quietZone=true"));
         await p.goto(origin + path.replace("-01-10", "-01-07"));
-        await p.getByRole("alert").waitFor();
+        await p.locator("main").getByRole("alert").waitFor();
         await p.route("**/api/rooms/search**", async (r) => {
           await new Promise((resolve) => setTimeout(resolve, 1500));
           await r.fulfill({ json: { rooms: [] } });

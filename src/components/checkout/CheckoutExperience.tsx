@@ -22,6 +22,7 @@ interface CheckoutParams {
   checkIn: string;
   checkOut: string;
   guests: number;
+  children?: number;
   holdId: string;
   quotedTotal: string | null;
 }
@@ -32,6 +33,7 @@ function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
     roomSlug: searchParams.get("roomSlug") ?? "",
     checkIn: searchParams.get("checkIn") ?? "",
     checkOut: searchParams.get("checkOut") ?? "",
+    children: readSearch(searchParams).children,
     guests: Number(searchParams.get("guests") ?? 2),
     quotedTotal: searchParams.get("quotedTotal"),
     holdId: searchParams.get("holdId") ?? "",
@@ -120,6 +122,9 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           checkIn: params.checkIn,
           checkOut: params.checkOut,
           guests: String(params.guests),
+          ...(params.children !== undefined
+            ? { children: String(params.children) }
+            : {}),
         });
         if (params.roomId) query.set("roomId", params.roomId);
         const response = await fetch(`/api/rooms/search?${query.toString()}`, {
@@ -233,6 +238,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           guestEmail,
           specialRequests,
           guestsCount: params.guests,
+          children: params.children,
           checkIn: params.checkIn,
           checkOut: params.checkOut,
         }),
@@ -246,6 +252,9 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
             checkIn: params.checkIn,
             checkOut: params.checkOut,
             guests: String(params.guests),
+            ...(params.children !== undefined
+              ? { children: String(params.children) }
+              : {}),
           });
           const refreshed = await fetch("/api/rooms/search?" + query);
           if (!refreshed.ok)

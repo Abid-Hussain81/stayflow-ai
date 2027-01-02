@@ -17,9 +17,10 @@ export function differences(room: RoomAvailabilityDTO, filters: SearchFilters) {
   return notes;
 }
 
-export function checkoutPath(room: RoomAvailabilityDTO, filters: Pick<SearchFilters, "checkIn" | "checkOut" | "guests">) {
+export function checkoutPath(room: RoomAvailabilityDTO, filters: Pick<SearchFilters, "checkIn" | "checkOut" | "guests" | "children">) {
   return "/checkout?" + new URLSearchParams({
     roomId: room.id, roomSlug: room.slug, checkIn: filters.checkIn, checkOut: filters.checkOut,
+    ...(filters.children ? { children: String(filters.children) } : {}),
     guests: String(filters.guests), quotedTotal: String(room.totalPriceCents),
   });
 }

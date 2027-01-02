@@ -1,3 +1,4 @@
+import { standardPlaces } from "@/lib/occupancy";
 import Stripe from "stripe";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -8,7 +9,7 @@ import { dateFromToday } from "@/lib/dates";
 config({ path: ".env.local" });
 
 async function main() {
-  const [{ db, closeDatabase }, { bookings, roomTypes }, service] = await Promise.all([
+  const [{ getDatabase, closeDatabase }, { bookings, roomTypes }, service] = await Promise.all([
     import("@/db"), import("@/db/schema"), import("@/services/booking.service"),
   ]);
   const payments = await import("@/services/payment.service");
@@ -38,9 +39,10 @@ async function main() {
   const dates = { checkIn: dateFromToday(30), checkOut: dateFromToday(32) };
   const middle = dateFromToday(31);
   const id = randomUUID();
+  standardPlaces.set("test-" + id, 2);
   let inserted = false;
   try {
-    await db.insert(roomTypes).values({
+    await getDatabase().insert(roomTypes).values({
       id, slug: "test-" + id, name: "Temporary test suite",
       description: "Booking service test", totalUnits: 2, nightlyRateCents: 15000,
       maxGuests: 2, isQuietZone: true, amenities: [], imageUrl: "/images/test.jpg",
@@ -60,6 +62,11 @@ async function main() {
     const groupRooms = await service.checkRoomAvailability({ ...dates, guests: 3 });
     assert.equal(groupRooms.find(r => r.id === id)?.roomCount, 2);
     await assert.rejects(service.createRoomHold({ ...group, expectedTotalCents: 30000 }, owner), /PRICE_CHANGED/);
+    await assert.rejects(service.createRoomHold({ ...group, children: 2 }, owner), /SLEEPING_ARRANGEMENT_UNCONFIRMED/);
+    standardPlaces.delete("test-" + id);
+    assert.equal(await available(), 0);
+    await assert.rejects(service.createRoomHold(input, owner), /SLEEPING_ARRANGEMENT_UNCONFIRMED/);
+    standardPlaces.set("test-" + id, 2);
     const pair = await service.createRoomHold(group, owner);
     assert.equal(pair.hold.roomCount, 2);
     assert.equal(await available(), 0);
@@ -108,7 +115,7 @@ async function main() {
     assert.equal((await deliver(signature)).status, 200);
     assert.equal((await payments.paymentStatus(first.hold.id, other)).state, "missing");
     assert.equal((await payments.paymentStatus(first.hold.id, owner)).state, "confirmed");
-    const [confirmed] = await db.select().from(bookings).where(eq(bookings.id, first.hold.id));
+    const [confirmed] = await getDatabase().select().from(bookings).where(eq(bookings.id, first.hold.id));
     assert.equal(confirmed.specialRequests, "Late check-in");
     assert.equal(confirmed.status, "CONFIRMED");
     await service.resetActiveHolds(owner);
@@ -117,7 +124,7 @@ async function main() {
     assert.equal(await available(), 1);
     const expired = await service.createRoomHold(input, owner);
     await payments.startCheckout(expired.hold.id, owner, "", stripe, origin);
-    await db.update(bookings).set({ expiresAt: new Date(0) }).where(eq(bookings.id, expired.hold.id));
+    await getDatabase().update(bookings).set({ expiresAt: new Date(0) }).where(eq(bookings.id, expired.hold.id));
     await assert.rejects(payments.startCheckout(expired.hold.id, owner, "", stripe, origin), /HOLD_UNAVAILABLE/);
     const late = [...sessions.values()][1];
     assert.equal(await payments.settlePayment({ ...late, status: "complete", payment_status: "paid" }, stripe), "refund");
@@ -127,10 +134,11 @@ async function main() {
   } finally {
     try {
       if (inserted) {
-        await db.delete(bookings).where(eq(bookings.roomTypeId, id));
-        await db.delete(roomTypes).where(eq(roomTypes.id, id));
+        await getDatabase().delete(bookings).where(eq(bookings.roomTypeId, id));
+        await getDatabase().delete(roomTypes).where(eq(roomTypes.id, id));
       }
     } finally {
+      standardPlaces.delete("test-" + id);
       await closeDatabase();
     }
   }

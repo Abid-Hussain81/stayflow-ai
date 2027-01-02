@@ -47,6 +47,7 @@ export interface SearchFilters {
   checkIn: string;
   checkOut: string;
   guests: number;
+  children?: number;
   quietZone: boolean;
   maxPrice?: number;
   amenities?: string[];
@@ -59,9 +60,10 @@ export const holdInputSchema = z.object({
   guestEmail: z.string().trim().email().max(254),
   specialRequests: z.string().trim().max(1000).optional(),
   guestsCount: z.number().int().min(1).max(MAX_GUESTS),
+  children: z.number().int().min(0).max(MAX_GUESTS - 1).optional(),
   checkIn: z.iso.date(),
   checkOut: z.iso.date(),
-});
+}).refine(input => (input.children ?? 0) < input.guestsCount);
 
 export const roomAvailabilitySchema = z.object({
   id: z.uuid(),

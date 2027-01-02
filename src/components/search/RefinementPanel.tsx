@@ -1,5 +1,6 @@
 "use client";
 
+import { Comparison } from "../chat/Comparison";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
@@ -82,6 +83,7 @@ export function RefinementPanel({
                       : (latest?.message ??
                         "Adjust your preferences or ask about your stay.")}
                   </p>
+                  <Comparison preview={latest?.comparison} />
                   {latest?.facts.map((fact) => (
                     <details key={fact.title}>
                       <summary>{fact.title}</summary>
