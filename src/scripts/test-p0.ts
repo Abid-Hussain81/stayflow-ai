@@ -97,6 +97,74 @@ async function main() {
       assert.equal(cleared.filters?.guests, 3);
     }
     const saved = { ...dates, guests: 2, maxPrice: 250, quietZone: true };
+    const reversed = await turn("Change check-in only", saved, {
+      dates: "explicit", checkIn: dateFromToday(64), guests: 4,
+    });
+    const party = { ...saved, guests: 3, children: 1 };
+    const strict = await turn(
+      "Do not suggest alternatives. $250 per night is an absolute total limit, quiet is mandatory, and we need one room only.",
+      party, { action: "unsupported" },
+    );
+    assert.deepEqual(
+      [reversed.context.checkIn, strict.filters?.singleRoom, strict.results.length],
+      [saved.checkIn, true, 0],
+    );
+    assert.deepEqual(reversed.context, saved);
+    assert.equal(strict.filters?.exactOnly, true);
+    assert.deepEqual(readSearch(searchQuery(strict.filters!)), { ...strict.filters, amenities: [] });
+    for (const patch of [
+      { checkIn: dateFromToday(-1) }, { checkOut: dates.checkIn },
+      { checkOut: dateFromToday(59) }, { checkOut: dateFromToday(426) },
+      { checkIn: dateFromToday(66), checkOut: dates.checkOut },
+      { dates: "ambiguous" as const },
+    ]) {
+      const rejected = await turn("Edit the dates", saved, { dates: "explicit", ...patch });
+      assert.deepEqual(rejected.context, saved);
+      assert.equal(rejected.filters, undefined);
+    }
+    const original = await turn("Show the cheapest room for our original stay.", reversed.context,
+      { scope: "compare", checkIn: dateFromToday(64) });
+    assert.deepEqual(original.filters, saved);
+    assert.equal(original.results[0].room.slug, "garden-courtyard-king");
+    const firm = await turn("Only show options with three separate adult beds, no sharing.",
+      { ...saved, guests: 3 }, { amenities: ["three beds"] });
+    assert.equal(firm.filters?.separateBeds, true);
+    assert.equal(firm.results.length, 0);
+    assert.match(firm.message, /separate beds/i);
+    const protectedBeds = await turn("Do not remove the separate beds requirement", firm.context, {
+      separateBeds: false, quietZone: false, exactOnly: false,
+    });
+    assert.equal(protectedBeds.filters?.separateBeds, true);
+    assert.equal(protectedBeds.filters?.quietZone, true);
+    assert.equal(protectedBeds.results.length, 0);
+    const relax = await turn("Sharing is fine, remove the separate beds requirement",
+      firm.context, {});
+    assert.ok(relax.filters);
+    assert.equal(relax.filters.separateBeds, undefined);
+    const total = await turn("Two adults, maximum $300 for both nights combined.", {},
+      { action: "unsupported", guests: 2, ...dates, dates: "explicit", budget: 300 });
+    assert.match(total.message, /total.*nightly/i);
+    assert.equal(total.context.maxPrice, undefined);
+    assert.equal(total.context.guests, 2);
+    assert.equal(total.filters, undefined);
+    const fullStay = await turn("My budget is $300 total for the entire two-night stay, not $300 per night.", saved,
+      { budget: 300, action: "unsupported" });
+    assert.deepEqual(fullStay.context, saved);
+    assert.match(fullStay.message, /total.*nightly/i);
+    assert.equal(fullStay.filters, undefined);
+    const followup = await turn("Use $150 per night", total.context, { budget: 150 });
+    assert.equal(followup.filters?.maxPrice, 150);
+    assert.ok(!followup.results.some(r => !r.differences.length));
+    const explored = await turn("Just exploring: what would be available for 3 adults on different dates?", saved, {
+      dates: "explicit", guests: 3, adults: 3, children: 0,
+      checkIn: dateFromToday(64), checkOut: dateFromToday(66),
+    });
+    assert.equal(explored.comparison?.filters.checkIn, dateFromToday(64));
+    assert.equal(explored.comparison?.filters.guests, 3);
+    assert.deepEqual(explored.context, saved);
+    const originalAgain = await turn("Show me my original options again, keeping the same dates, guests and budget.", saved, { scope: "compare" });
+    assert.equal(originalAgain.exploratory, undefined);
+    assert.deepEqual(originalAgain.filters, saved);
     const high = await turn("Compare $1,000/night, keep my budget", saved, {});
     assert.equal(high.comparison?.filters.maxPrice, 1000);
     assert.deepEqual(high.context, saved);
@@ -177,10 +245,15 @@ async function main() {
       action: "knowledge",
       knowledgeQuery: "crib",
     });
+    const readOnly = await turn("Can I get a crib? Do not change my search.", family.context, {
+      action: "knowledge", scope: "compare", knowledgeQuery: "crib",
+    });
+    assert.doesNotMatch(readOnly.message, /compar/i);
+    assert.deepEqual(readOnly.context, family.context);
     assert.match(policy.facts[0].content, /crib/i);
     assert.deepEqual(policy.context, family.context);
     console.log(
-      "P0 passed: two independent comparisons, positive/negative penthouse controls, committed changes, adults, toddler, unknown inventory, recheck, alternatives and policy.",
+      "QA-01 to QA-05 and P0 passed: two independent comparisons, positive/negative penthouse controls, committed changes, adults, toddler, unknown inventory, recheck, alternatives and policy.",
     );
   } finally {
     await closeDatabase();

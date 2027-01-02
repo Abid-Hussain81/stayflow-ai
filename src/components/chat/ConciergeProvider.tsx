@@ -124,20 +124,19 @@ function useSession() {
     onData(part) {
       if (part.type !== "data-plan") return;
       if (
-        source.current === "workspace" &&
         urlAtSend.current !== window.location.pathname + window.location.search
       )
         return;
       const plan = planSchema.parse(part.data);
       if (source.current === "home") setDraft("");
-      if (!plan.exploratory) setContext(plan.context);
+      if (!plan.exploratory && !plan.rejected) setContext(plan.context);
       setReply(plan);
       if (plan.filters) {
         setOffer(plan);
         const cheapest =
           source.current === "workspace" &&
           plan.results.some((item) => !item.differences.length) &&
-          /^(?:please )?(?:show me |find me )?(?:a |the )?(?:cheaper|cheapest|least expensive) (?:room|option)[?.!]?$/i.test(
+          /^(?:please )?(?:show me |find me )?(?:a |the )?(?:cheaper|cheapest|least expensive) (?:room|option)(?: for (?:our|my|the) (?:original|current|saved) stay)?[?.!]?$/i.test(
             request.current,
           );
         if (
@@ -186,12 +185,13 @@ function useSession() {
       {
         body: {
           context: filters,
-          lastQuestion: usePage || reply?.exploratory ? undefined : question?.slice(0, 500),
+          lastQuestion: usePage || error || reply?.rejected || reply?.exploratory ? undefined : question?.slice(0, 500),
         },
       },
     );
   }
   function reset() {
+    urlAtSend.current = "";
     void stop();
     clearError();
     setMessages([]);

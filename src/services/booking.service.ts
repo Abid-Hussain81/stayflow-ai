@@ -1,3 +1,5 @@
+import { differences } from "@/lib/room-matching";
+import type { RoomRequirements } from "@/types/hotel";
 import { validatePartyAllocation } from "@/lib/occupancy";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
@@ -18,6 +20,7 @@ export interface AvailabilityParams {
 }
 
 export interface RoomHoldInput {
+  requirements?: RoomRequirements;
   roomTypeId: string;
   expectedTotalCents: number;
   specialRequests?: string;
@@ -178,6 +181,9 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
 
     const roomCount = validatePartyAllocation(room, input.guestsCount, input.children);
     if (!roomCount) throw new Error("SLEEPING_ARRANGEMENT_UNCONFIRMED");
+    if (input.requirements && differences({ ...room, roomCount }, input.requirements).length) {
+      throw new Error("ROOM_REQUIREMENTS_CHANGED");
+    }
 
     const [occupancy] = await tx
       .select({ occupied: peakOccupancy(input.checkIn, input.checkOut) })

@@ -38,7 +38,7 @@ export async function searchRooms(input: z.input<typeof stay>, load = checkAvail
     .sort((a, b) => a.differences.length - b.differences.length ||
       a.room.totalPriceCents - b.room.totalPriceCents);
   const exact = ranked.filter(result => !result.differences.length);
-  return exact.length ? exact.slice(0, 8) : ranked.slice(0, 3);
+  return exact.length || filters.exactOnly || filters.singleRoom || filters.separateBeds ? exact.slice(0, 8) : ranked.slice(0, 3);
 }
 
 const quote = z.object({ stay: preferences, roomId: z.uuid() }).strict();

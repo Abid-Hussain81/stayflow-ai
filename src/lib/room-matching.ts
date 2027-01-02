@@ -1,7 +1,17 @@
-import type { RoomAvailabilityDTO, SearchFilters } from "@/types/hotel";
+import type { RoomAvailabilityDTO, RoomRequirements, SearchFilters } from "@/types/hotel";
 
-export function differences(room: RoomAvailabilityDTO, filters: SearchFilters) {
+export function requirementsFor({ quietZone, maxPrice, amenities, singleRoom, separateBeds, exactOnly }: RoomRequirements) {
+  return { quietZone, maxPrice, amenities, singleRoom, separateBeds, exactOnly };
+}
+
+export function differences(
+  room: Pick<RoomAvailabilityDTO, "roomCount" | "nightlyRateCents" | "isQuietZone" | "amenities">,
+  filters: RoomRequirements,
+) {
   const notes: string[] = [];
+  if (filters.singleRoom && room.roomCount !== 1) notes.push("Requires multiple rooms");
+  // No room in this catalog has a verified independent adult bed layout.
+  if (filters.separateBeds) notes.push("Separate beds unverified");
   if (filters.quietZone && !room.isQuietZone) notes.push("Outside the Quiet Zone");
   if (filters.maxPrice !== undefined && room.nightlyRateCents * room.roomCount > filters.maxPrice * 100) {
     notes.push("Above your nightly budget");

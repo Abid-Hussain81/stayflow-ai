@@ -1,5 +1,6 @@
 "use client";
 
+import { requirementsFor } from "@/lib/room-matching";
 import { rememberHold } from "../chat/ConciergeProvider";
 import { searchQuery, readSearch } from "@/lib/search";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import {
 } from "@/types/hotel";
 
 interface CheckoutParams {
+  filters: ReturnType<typeof readSearch>;
   roomId: string;
   roomSlug: string;
   checkIn: string;
@@ -29,6 +31,7 @@ interface CheckoutParams {
 
 function parseCheckoutParams(searchParams: URLSearchParams): CheckoutParams {
   return {
+    filters: readSearch(searchParams),
     roomId: searchParams.get("roomId") ?? "",
     roomSlug: searchParams.get("roomSlug") ?? "",
     checkIn: searchParams.get("checkIn") ?? "",
@@ -118,14 +121,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           return;
         }
 
-        const query = new URLSearchParams({
-          checkIn: params.checkIn,
-          checkOut: params.checkOut,
-          guests: String(params.guests),
-          ...(params.children !== undefined
-            ? { children: String(params.children) }
-            : {}),
-        });
+        const query = searchQuery(params.filters);
         if (params.roomId) query.set("roomId", params.roomId);
         const response = await fetch(`/api/rooms/search?${query.toString()}`, {
           signal: controller.signal,
@@ -237,6 +233,7 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
           guestName,
           guestEmail,
           specialRequests,
+          requirements: requirementsFor(params.filters),
           guestsCount: params.guests,
           children: params.children,
           checkIn: params.checkIn,
@@ -247,15 +244,8 @@ function CheckoutContent({ params }: { params: CheckoutParams }) {
 
       if (response.status === 409) {
         if ((data as { error?: string })?.error === "PRICE_CHANGED") {
-          const query = new URLSearchParams({
-            roomId: room.id,
-            checkIn: params.checkIn,
-            checkOut: params.checkOut,
-            guests: String(params.guests),
-            ...(params.children !== undefined
-              ? { children: String(params.children) }
-              : {}),
-          });
+          const query = searchQuery(params.filters);
+          query.set("roomId", room.id);
           const refreshed = await fetch("/api/rooms/search?" + query);
           if (!refreshed.ok)
             throw new Error("Unable to refresh the rate. Please try again.");

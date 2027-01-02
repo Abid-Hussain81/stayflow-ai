@@ -1,16 +1,12 @@
 import { MAX_GUESTS } from "@/types/hotel";
 import { z } from "zod";
-import { roomAvailabilitySchema } from "@/types/hotel";
+import { roomAvailabilitySchema, roomRequirements } from "@/types/hotel";
 
-const amenity = z.string().trim().min(1).max(48).regex(/^[\p{L}\p{N} &'/-]+$/u);
-export const preferences = z.object({
+export const preferences = roomRequirements.extend({
   checkIn: z.iso.date(),
   checkOut: z.iso.date(),
   guests: z.number().int().min(1).max(MAX_GUESTS),
   children: z.number().int().min(0).max(MAX_GUESTS - 1).optional(),
-  quietZone: z.boolean(),
-  maxPrice: z.number().int().min(0).max(100000).optional(),
-  amenities: z.array(amenity).max(6).optional(),
 }).strict();
 
 export const plannerRequest = z.object({
@@ -21,6 +17,10 @@ export const plannerRequest = z.object({
 
 // No price quotes, inventory, identifiers or free-form claims from the model.
 export const intentSchema = z.object({
+  exactOnly: z.boolean().nullable().optional(),
+  singleRoom: z.boolean().nullable().optional(),
+  separateBeds: z.boolean().nullable().optional(),
+  budgetBasis: z.enum(["nightly", "stay"]).nullable().optional(),
   scope: z.enum(["compare", "commit"]).optional(),
   action: z.enum(["search_rooms", "get_room_details", "check_availability", "price_recheck", "knowledge", "unsupported"]),
   dates: z.enum(["explicit", "today", "tomorrow", "this_weekend", "next_weekend", "ambiguous", "unchanged"]),
@@ -47,6 +47,7 @@ const results = z.array(z.object({
 })).max(8);
 
 export const planSchema = z.object({
+  rejected: z.boolean().optional(),
   exploratory: z.boolean().optional(),
   comparison: z.object({ filters: preferences, results }).optional(),
   message: z.string().max(600),

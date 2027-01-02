@@ -22,17 +22,19 @@ export function RoomGrid({
   filters: SearchFilters;
   onSelect: (room: RoomAvailabilityDTO) => void;
 }) {
-  const [room, choose] = useState<RoomAvailabilityDTO>();
+  const [selectedId, choose] = useState<string>();
+  const room = results.find(item => item.room.id === selectedId && !item.differences.length)?.room;
 
   const capacity = room && sleepingCapacity(room);
   return (
     <section className="results" id="matches" aria-label="Available rooms">
       {!results.length && (
         <div className="empty" role="status">
-          <h2>No rooms available</h2>
+          <h2>{filters.exactOnly || filters.singleRoom || filters.separateBeds ? "No confirmed matches" : "No rooms available"}</h2>
           <p>
-            No suitable sleeping arrangement was confirmed for this search. Try
-            other dates or edit your preferences.
+            {filters.separateBeds
+              ? "Separate adult beds are unverified. Change this requirement only if sharing is acceptable."
+              : "No verified match for this stay. Try other dates or edit your preferences."}
           </p>
         </div>
       )}
@@ -41,7 +43,7 @@ export function RoomGrid({
           <button className="btn" onClick={() => onSelect(item)}>
             Select {item.roomCount > 1 ? item.roomCount + " rooms" : "room"}
           </button>
-          <button className="text-link" onClick={() => choose(item)}>
+          <button className="text-link" onClick={() => choose(item.id)}>
             Room details
           </button>
         </RoomCard>

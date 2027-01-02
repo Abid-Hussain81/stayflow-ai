@@ -34,6 +34,7 @@ export function ClassicSearchBar({
     guests: 2,
     quietZone: false,
   });
+  const [initialRequirements] = useState(filters);
   const currentFilters = filters ?? internalFilters;
 
   function updateFilters(nextFilters: SearchFilters) {
@@ -103,6 +104,15 @@ export function ClassicSearchBar({
         Quiet Zone rooms only
       </label>
 
+      {(["singleRoom", "separateBeds", "exactOnly"] as const).map(key =>
+        (initialRequirements?.[key] || currentFilters[key]) && (
+          <label className="quiet" key={key}>
+            <input type="checkbox" checked={!!currentFilters[key]}
+              onChange={event => updateFilters({ ...currentFilters, [key]: event.target.checked || undefined })} />
+            {key === "singleRoom" ? "One room only" : key === "separateBeds" ? "Separate beds required" : "Exact matches only"}
+          </label>
+        ),
+      )}
       <button className="btn" type="submit" disabled={isSearching}>
         <HotelIcon name="search" size={19} />
         {isSearching ? "Searching…" : compact ? "Update search" : "Search"}
