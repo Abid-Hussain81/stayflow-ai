@@ -40,9 +40,15 @@ function RoomSearchContent({
   routerPush: (path: string) => void;
 }) {
   const { offer, holds, setContext, busy } = useConcierge();
-  const query = searchQuery(filters).toString();
+  const roomId = useSearchParams().get("roomId");
+  function stayQuery(stay: SearchFilters) {
+    const params = searchQuery(stay);
+    if (roomId) params.set("roomId", roomId);
+    return params.toString();
+  }
+  const query = stayQuery(filters);
   const match =
-    ai && offer?.filters && searchQuery(offer.filters).toString() === query
+    !roomId && ai && offer?.filters && searchQuery(offer.filters).toString() === query
       ? offer.results
       : undefined;
   const [editing, edit] = useState(false);
@@ -60,9 +66,8 @@ function RoomSearchContent({
     if (match) return;
     const controller = new AbortController();
 
-    const params = searchQuery(filters);
-
-    fetch(`/api/rooms/search?${params.toString()}`, {
+    fetch(`/api/rooms/search?${query}`, {
+      cache: "no-store",
       signal: controller.signal,
     })
       .then(async (response) => {
@@ -105,7 +110,7 @@ function RoomSearchContent({
       });
 
     return () => controller.abort();
-  }, [filters, match, attempt, query]);
+  }, [match, attempt, query]);
 
   const allResults = match ?? rooms.map((room) => ({ room, differences: [] }));
   const lowest = useSearchParams().get("lowest") === "1" && ai;
@@ -119,8 +124,8 @@ function RoomSearchContent({
   const classic = "/rooms?" + query;
   function submitFilters(next: SearchFilters) {
     edit(false);
-    if (searchQuery(next).toString() !== query) setLoaded("");
-    routerPush("/rooms?" + searchQuery(next) + (ai ? "&mode=ai" : ""));
+    if (stayQuery(next).toString() !== query) setLoaded("");
+    routerPush("/rooms?" + stayQuery(next) + (ai ? "&mode=ai" : ""));
   }
   function selectRoom(room: RoomAvailabilityDTO) {
     const path = checkoutPath(room, filters);
@@ -201,6 +206,11 @@ function RoomSearchContent({
           Edit search
         </button>
       </div>
+      {roomId && (
+        <button className="text-link" onClick={() => routerPush("/rooms?" + searchQuery(filters) + (ai ? "&mode=ai" : ""))}>
+          Show all rooms for this stay
+        </button>
+      )}
       {ai && <RefinementPanel filters={filters} lowest={lowest} />}
       {match && !filters.exactOnly && !filters.singleRoom && !filters.separateBeds &&
         !exact.length && match.length > 0 && (
@@ -258,6 +268,7 @@ function RoomSearchContent({
             key={query}
             results={results}
             filters={filters}
+            reviewFirst={!!roomId}
             onSelect={selectRoom}
           />
         )}

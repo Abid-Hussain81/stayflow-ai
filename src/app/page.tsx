@@ -4,7 +4,7 @@ import { demoImages } from "@/data/rooms";
 import Image from "next/image";
 import { RoomCard } from "@/components/search/RoomCard";
 import { logSearchFailure } from "@/lib/search-diagnostics";
-import Link from "next/link";
+import { RoomDetailsLink } from "@/components/search/RoomDetailsLink";
 import { Suspense, type ComponentProps } from "react";
 
 import { RoomFinder } from "@/components/search/RoomFinder";
@@ -162,13 +162,7 @@ async function FeaturedRooms() {
     <div className="suite-list">
       {rooms.map((room) => (
         <RoomCard key={room.slug} room={room}>
-          <Link
-            href="#room-search"
-            className="text-link"
-            aria-label={`Check dates for ${room.name}`}
-          >
-            Check dates <HotelIcon name="arrow" size={16} />
-          </Link>
+          <RoomDetailsLink slug={room.slug} name={room.name} />
         </RoomCard>
       ))}
     </div>
