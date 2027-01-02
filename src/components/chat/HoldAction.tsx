@@ -3,7 +3,7 @@
 import { rememberHold } from "./ConciergeProvider";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { checkoutPath } from "@/lib/room-matching";
+import { checkoutPath, requirementsFor } from "@/lib/room-matching";
 import {
   parseBookingHoldResult,
   type RoomAvailabilityDTO,
@@ -38,6 +38,7 @@ export function HoldAction({
         body: JSON.stringify({
           checkIn: filters.checkIn,
           checkOut: filters.checkOut,
+          requirements: requirementsFor(filters),
           guestsCount: filters.guests,
           children: filters.children,
           roomTypeId: room.id,

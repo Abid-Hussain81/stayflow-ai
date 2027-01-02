@@ -131,6 +131,12 @@ assert.ok(
           results: previewRooms.map((room) => ({ room, differences: [] })),
         },
       };
+      const firm = { ...filters, guests: 3, exactOnly: true, separateBeds: true };
+      const extraReplies = new Map([
+        ["Invalid check-in", { message: "Please choose a valid date.", context: filters, rejected: true, results: [], facts: [] }],
+        ["Separate beds only", { ...plan, context: firm, filters: firm, results: [], message: "Separate beds unverified." }],
+        ["Suggest alternatives", { ...plan, results: [{ room: previewRooms.at(-1), differences: ["Above your nightly budget"] }] }],
+      ]);
       const requests = [];
       await p.route("**/api/chat", (r) => {
         const body = r.request().postDataJSON();
@@ -184,7 +190,7 @@ assert.ok(
           },
           body: [
             { type: "start", messageId: String(Date.now()) },
-            { type: "data-plan", data: answer },
+            { type: "data-plan", data: extraReplies.get(body.text) ?? answer },
             { type: "finish" },
             "[DONE]",
           ]
@@ -341,10 +347,21 @@ assert.ok(
       const box = await send.boundingBox();
       assert.ok(box && box.y + box.height <= p.viewportSize().height);
       const committed = p.url();
+      const roomsLink = p.locator(".mast .links a").first();
+      const href = await roomsLink.getAttribute("href");
+      await p.fill(".composer input", "Invalid check-in");
+      await send.click();
+      await p.locator(".refine-answer").getByText("Please choose a valid date.").waitFor();
+      assert.equal(await roomsLink.getAttribute("href"), href);
+      assert.equal(p.url(), committed);
+      assert.equal(await p.locator(".listing").count(), rooms.length);
       await p.fill(".composer input", comparisonText);
       await send.click();
       const previewList = p.getByRole("list", { name: "Temporary comparison" });
       await previewList.waitFor();
+      assert.equal(requests.at(-1).lastQuestion, undefined);
+      assert.equal(requests.at(-1).context.checkIn, filters.checkIn);
+      assert.match(await p.locator(".refine-answer").innerText(), /2 adults.*400/);
       assert.match(await previewList.innerText(), /Penthouse.*390/);
       assert.equal(await previewList.locator("button, a").count(), 0);
       assert.equal(p.url(), committed);
@@ -390,6 +407,23 @@ assert.ok(
         await p.goBack();
         await p.waitForURL(/maxPrice=250/);
         await p.waitForSelector(".listing");
+      }
+      if (width === 1440 || width === 390) {
+        await p.fill(".composer input", "Suggest alternatives");
+        await send.click();
+        await p.getByText("Alternatives only").waitFor();
+        assert.equal(await p.locator(".listing, .results button").count(), 0);
+        await p.fill(".composer input", "Separate beds only");
+        await send.click();
+        await p.waitForURL(/separateBeds=true/);
+        await p.getByRole("heading", { name: "No confirmed matches" }).waitFor();
+        assert.equal(await p.locator(".listing, .results button").count(), 0);
+        await p.reload();
+        await p.getByRole("heading", { name: "No confirmed matches" }).waitFor();
+        assert.equal(await p.locator(".listing, .results button").count(), 0);
+        await p.goBack();
+        await p.waitForSelector(".listing");
+        if (!(await send.isVisible())) await p.locator(".refine").click();
       }
       await p.fill(".composer input", "Under $200 per night");
       await send.click();

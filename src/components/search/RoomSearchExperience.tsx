@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { useConcierge } from "../chat/ConciergeProvider";
+import { Comparison } from "../chat/Comparison";
 import { RefinementPanel } from "./RefinementPanel";
 import { Sheet } from "../Sheet";
 import { formatStayDate, nightsBetween } from "@/lib/dates";
@@ -113,7 +114,7 @@ function RoomSearchContent({
   const results =
     lowest && exact.length
       ? exact.filter((item) => item.room.totalPriceCents === minimum)
-      : allResults;
+      : exact;
   const nights = nightsBetween(filters.checkIn, filters.checkOut);
   const classic = "/rooms?" + query;
   function submitFilters(next: SearchFilters) {
@@ -141,6 +142,9 @@ function RoomSearchContent({
     filters.children
       ? filters.children + (filters.children === 1 ? " child" : " children")
       : null,
+    filters.singleRoom && "One room only",
+    filters.separateBeds && "Separate beds required",
+    filters.exactOnly && "Exact matches only",
     filters.quietZone && "Quiet Zone",
     filters.maxPrice != null && "Up to $" + filters.maxPrice + "/night",
     ...(filters.amenities ?? []),
@@ -198,6 +202,16 @@ function RoomSearchContent({
         </button>
       </div>
       {ai && <RefinementPanel filters={filters} lowest={lowest} />}
+      {match && !filters.exactOnly && !filters.singleRoom && !filters.separateBeds &&
+        !exact.length && match.length > 0 && (
+          <section className="summary" aria-label="Other options">
+            <div>
+              <strong>Alternatives only</strong>
+              <p>Change your requirements before selecting one of these rooms.</p>
+              <Comparison preview={{ filters, results: match }} />
+            </div>
+          </section>
+        )}
       {editing && (
         <Sheet label="Edit search" variant="editor" close={() => edit(false)}>
           <header className="line">

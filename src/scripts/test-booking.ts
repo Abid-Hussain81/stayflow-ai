@@ -59,6 +59,11 @@ async function main() {
     assert.equal(await available(14999), 0);
     assert.equal(await available(15000), 2);
     const group = { ...input, guestsCount: 3, expectedTotalCents: 60000 };
+    for (const requirements of [{ singleRoom: true }, { maxPrice: 250 }, { separateBeds: true }]) {
+      await assert.rejects(service.createRoomHold({
+        ...group, requirements: { quietZone: false, ...requirements },
+      }, owner), /ROOM_REQUIREMENTS_CHANGED/);
+    }
     const groupRooms = await service.checkRoomAvailability({ ...dates, guests: 3 });
     assert.equal(groupRooms.find(r => r.id === id)?.roomCount, 2);
     await assert.rejects(service.createRoomHold({ ...group, expectedTotalCents: 30000 }, owner), /PRICE_CHANGED/);

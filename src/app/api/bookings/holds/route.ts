@@ -60,6 +60,7 @@ export async function POST(request: Request) {
         [
           "ROOM_UNAVAILABLE_OR_HELD",
           "PRICE_CHANGED",
+          "ROOM_REQUIREMENTS_CHANGED",
           "GUEST_COUNT_EXCEEDS_ROOM_CAPACITY",
           "SLEEPING_ARRANGEMENT_UNCONFIRMED",
         ].includes(error.message)

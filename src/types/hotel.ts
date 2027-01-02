@@ -43,17 +43,25 @@ export interface BookingHoldResultDTO {
   expiresInMinutes: number;
 }
 
-export interface SearchFilters {
+export const roomRequirements = z.object({
+  exactOnly: z.boolean().optional(),
+  singleRoom: z.boolean().optional(),
+  separateBeds: z.boolean().optional(),
+  quietZone: z.boolean(),
+  maxPrice: z.number().int().min(0).max(100000).optional(),
+  amenities: z.array(z.string().trim().min(1).max(48).regex(/^[\p{L}\p{N} &'/-]+$/u)).max(6).optional(),
+}).strict();
+export type RoomRequirements = z.infer<typeof roomRequirements>;
+
+export interface SearchFilters extends RoomRequirements {
   checkIn: string;
   checkOut: string;
   guests: number;
   children?: number;
-  quietZone: boolean;
-  maxPrice?: number;
-  amenities?: string[];
 }
 
 export const holdInputSchema = z.object({
+  requirements: roomRequirements.optional(),
   roomTypeId: z.string().uuid(),
   expectedTotalCents: z.number().int().nonnegative(),
   guestName: z.string().trim().min(1).max(120),

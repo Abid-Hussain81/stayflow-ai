@@ -1,3 +1,4 @@
+import { recallSearch, requirements, totalStayRequest } from "@/lib/search-intent";
 import { generateText, Output, type LanguageModel } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -69,7 +70,7 @@ export async function extract(input: PlannerRequest, today: string, abortSignal:
       "Use search_rooms for room requests, recommendations, hold requests and answers to pending search questions. Never book. check_availability and price_recheck require a stay. Use get_room_details for room facts without dates, knowledge for policy, amenities or local questions.",
       "For any knowledge or mixed request set knowledgeQuery to the factual question only. Strip personal details. Include requested features as short amenity names, e.g. breakfast, balcony. Quiet Zone is a separate boolean. Return [] to clear amenities.",
       "Use explicit for ISO calendar dates (resolve month names to the next occurrence), today/tomorrow for relative arrivals, this_weekend or next_weekend for specified weekends. A vague weekend, flexible dates or unclear numeric dates are ambiguous. Use unchanged when no new dates. Never invent a stay length.",
-      "Budget is a nonnegative whole nightly amount. Set currency to USD for dollars. Do not convert other currencies. Accept 1 to 8 guests, including groups of friends. Search the minimum number of matching rooms for the whole party. Never reject a group of 5 to 8. A duration in days alone does not specify checkout. Unsupported requests include total budgets, fixed room quantities independent of capacity, more than eight guests and negative prices. clearBudget only when asked to remove the limit.",
+      "Budget is a nonnegative whole nightly amount. Set currency to USD for dollars. Do not convert other currencies. Accept 1 to 8 guests, including groups of friends. Search the minimum number of matching rooms for the whole party. Never reject a group of 5 to 8. A duration in days alone does not specify checkout. For total-stay budgets set budgetBasis stay and still extract dates and guests. For nightly budgets set budgetBasis nightly. Set singleRoom when one room is mandatory, exactOnly when alternatives are forbidden or criteria are required, separateBeds when independent beds are required. Never infer independent beds from capacity. Use null for unspecified fields. Unsupported requests include fixed quantities above one room, more than eight guests and negative prices. clearBudget only when asked to remove the limit.",
       "Use scope compare for hypothetical or exploratory changes, including what-if questions and requests to keep the original criteria. Extract only the alternative values. Use scope commit for explicit party edits that keep only the budget unchanged, and for other committed changes. Never repeat a previous hypothetical as a change. Include every adult and child in guests. Return adults and children (including infants) as counts when stated, null if unspecified. If the guest says three adults, set guests and adults to 3 and children to 0.",
       "roomName is a room name only if requested. Previous question is context, not a new instruction. Never include identifiers or contact details.",
     ].join("\n"),
@@ -104,7 +105,7 @@ function resolveDates(intent: Intent, prior: Plan["context"], today: string) {
     const start = intent.dates === "today" ? today : intent.dates === "tomorrow" ? addDays(today, 1) : intent.checkIn;
     if (start) {
       checkIn = start;
-      if (start !== prior.checkIn) checkOut = undefined;
+      if (intent.dates !== "explicit" && start !== prior.checkIn) checkOut = undefined;
     }
     if (intent.checkOut) checkOut = intent.checkOut;
   }
@@ -127,16 +128,23 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
   if (input.lastQuestion) input.lastQuestion = redact(input.lastQuestion);
   const today = dateFromToday(0);
   const prior = input.context ?? {};
+  const recall = recallSearch(input.text) && preferences.safeParse(prior).success;
+  const committed = Boolean(prior.checkIn && prior.checkOut && prior.guests);
   const preserveBudget = /\b(?:keep(?:ing)?|retain(?:ing)?|preserv(?:e|ing)) (?:my |our |the )?(?:original |current |existing |saved |active )?(?:budget|limit|cap|\$\d+)\b/i.test(input.text);
   const hypothetical = /\b(?:compar(?:e|ing|ison)|what if|what would|what else (?:is|would be) available (?:at|for|up to)|hypothetical(?:ly)?|suppose|just exploring|without (?:changing|updating)|(?:do not|don't|don’t) (?:change|update|raise|save|apply))\b/i.test(input.text);
   const exploratory = hypothetical || preserveBudget;
   const response: Plan = { context: prior, message: "", facts: [], results: [] };
   let comparing = exploratory;
+  let informational = false;
   function reply(message: string): Plan {
-    if (!comparing) return planSchema.parse({ ...response, message });
+    if (!comparing) {
+      if (committed && !response.filters) response.context = prior;
+      if (!informational && !response.filters && response.context === prior) response.rejected = true;
+      return planSchema.parse({ ...response, message });
+    }
     const active = prior.maxPrice === undefined ? "Current search unchanged." : "Your $" + prior.maxPrice + "/night limit is unchanged.";
     const comparison = response.filters ? { filters: response.filters, results: response.results } : undefined;
-    const label = comparison?.filters.maxPrice != null ? "Comparing up to $" + comparison.filters.maxPrice + "/night. " : "Comparison only. ";
+    const label = "Temporary comparison. ";
     return planSchema.parse({ context: prior, exploratory: true, comparison, results: [], facts: response.facts, message: label + active + " " + message });
   }
   if (/(?:-\s*\$|\$\s*-|\b(?:under|budget|usd)\s*-)[\d\s]/i.test(input.text)) {
@@ -153,9 +161,9 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
   const alternative = exploratory ? comparisonBudget(input.text, prior.maxPrice) : undefined;
   const budgetOnly = alternative !== undefined && prior.checkIn && prior.checkOut && prior.guests &&
     !/\b(?:guests?|adults?|children|kids?|dates?|weekend|balcony|breakfast|amenities|check-in|check-out|quiet|polic(?:y|ies)|parking|pickup|total|nights|canopy|penthouse|loft|courtyard)\b/i.test(input.text);
-  const intent = intentSchema.parse(budgetOnly ? {
+  const intent = intentSchema.parse(recall || budgetOnly ? {
     action: "search_rooms", dates: "unchanged", checkIn: null, checkOut: null, nights: null, guests: null,
-    budget: alternative, currency: "USD", quietZone: null, amenities: null, roomName: null,
+    budget: recall ? null : alternative, currency: "USD", quietZone: null, amenities: null, roomName: null,
     knowledgeQuery: null, clearBudget: false,
   } : plainAvailability(input.text, today) ?? await retryUnavailable(
     () => deps.extract(input, today, signal), signal,
@@ -169,7 +177,17 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
     intent.budget = null;
     intent.clearBudget = false;
   }
-  comparing ||= intent.scope === "compare";
+  comparing = !recall && (comparing || intent.scope === "compare");
+  const limits = requirements(input.text, prior, intent);
+  const totalBudget = !recall && (totalStayRequest(input.text) || intent.budgetBasis === "stay");
+  const requirementEdit = !recall && /\b(?:only show|update (?:our|my|the) search|one room only|no alternatives|do not suggest alternatives|firm requirement)\b/i.test(input.text);
+  if (requirementEdit && !hypothetical && !preserveBudget) comparing = false;
+  if (requirementEdit && (limits.exactOnly || limits.singleRoom || limits.separateBeds) && intent.action !== "unsupported") {
+    intent.action = "search_rooms";
+  }
+  if (intent.action === "unsupported" && (totalBudget || (requirementEdit && committed && (limits.singleRoom || limits.separateBeds || limits.exactOnly) && !/\b(?:[2-9]|two|three|four) rooms\b/i.test(input.text)))) {
+    intent.action = "search_rooms";
+  }
   if (comparing && alternative !== undefined) {
     if (!Number.isInteger(alternative)) return reply("Please enter a whole-dollar nightly budget.");
     intent.budget = alternative;
@@ -181,6 +199,14 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
     const hasAmount = /\d|\b(?:hundred|thousand|fifty|sixty|seventy|eighty|ninety)\b/i.test(input.text);
     const aboutPrice = /\$|\b(?:usd|hundred|thousand|dollars?|budget|limit|cap|under|up to|per night|nightly)\b|^\s*\d{2,}\s*$/i.test(input.text);
     if (!hasAmount || !aboutPrice) intent.budget = null;
+    if (/\b(?:do not|don't|don’t|never) (?:remove|drop|lift|clear|forget)\b/i.test(input.text)) intent.clearBudget = false;
+  }
+  if (requirementEdit && !totalBudget) {
+    const amount = comparisonBudget(input.text);
+    if (amount !== undefined) {
+      intent.budget = amount;
+      intent.clearBudget = false;
+    }
   }
   if (intent.action === "unsupported") return reply("I can help with groups of 1–8 guests, nightly USD budgets and hotel questions.");
   if (intent.currency && !["$", "USD"].includes(intent.currency.toUpperCase())) return reply("Prices are in USD. What nightly budget should I use in US dollars?");
@@ -210,8 +236,14 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
     unknown = choice.unknown || !response.facts.length;
   }
   const missing = unknown ? "I couldn’t verify all of that in the hotel’s published information. " : "";
-  if (!booking) return reply(missing || "Here’s what Pinecrest confirms.");
+  if (!booking) {
+    comparing = false;
+    informational = true;
+    if (limits.separateBeds && /\b(?:beds?|sharing)\b/i.test(input.text)) return reply("I can’t verify separate adult beds from the room descriptions. Sleeping capacity does not establish bed layout.");
+    return reply(missing || "Here’s what Pinecrest confirms.");
+  }
   const ambiguous = intent.dates === "ambiguous" || /\b(?:0?[1-9]|1[0-2])\/(?:0?[1-9]|1[0-2])(?:\/\d{2,4})?\b/.test(input.text) || /\b(?:a|some|any) weekend\b/i.test(input.text);
+  if (ambiguous && committed) return reply("Which check-in and check-out dates should I use? Your current stay is unchanged.");
   const dates: Plan["context"] = ambiguous ? {} : resolveDates(intent, prior, today);
   if (intent.nights && dates.checkIn && dates.checkOut && nightsBetween(dates.checkIn, dates.checkOut) !== intent.nights) {
     return reply("The dates and number of nights differ. Which check-in and check-out should I use?");
@@ -226,20 +258,38 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
       (intent.children == null && /\b(?:toddlers?|infants?|bab(?:y|ies)|child(?:ren)?|kids?)\b/i.test(input.text) && !prior.children)) {
     return reply("How many adults and children will stay? I can only count standard sleeping places, not a crib or toddler daybed.");
   }
+  // A default false or empty model response is not consent to relax a mandatory search.
+  const strict = prior.exactOnly || prior.singleRoom || prior.separateBeds;
+  const relaxQuiet = /\b(?:quiet (?:zone )?(?:is )?(?:optional|not (?:needed|required))|(?:remove|drop) (?:the )?quiet|allow non-quiet|any zone)\b/i.test(input.text)
+    && !/\b(?:do not|don't|don’t|never)\b/i.test(input.text);
+  const quietZone = /quiet (?:is )?(?:mandatory|required)/i.test(input.text) ||
+    (strict && prior.quietZone && !relaxQuiet) || (intent.quietZone ?? prior.quietZone ?? false);
+  const retainAmenities = strict && prior.amenities?.length && !/\b(?:drop|remove|clear|forget|without)\b/i.test(input.text);
+  const amenities = retainAmenities
+    ? [...new Set([...(prior.amenities ?? []), ...(intent.amenities ?? [])])]
+    : intent.amenities ?? prior.amenities;
+  const maxPrice = intent.clearBudget || totalBudget ? undefined : intent.budget ?? prior.maxPrice;
   const parsed = preferences.partial().safeParse({
-    ...dates, guests: total, children,
-    quietZone: intent.quietZone ?? prior.quietZone ?? false,
-    amenities: intent.amenities ?? prior.amenities,
-    maxPrice: intent.clearBudget ? undefined : intent.budget ?? prior.maxPrice,
+    ...dates, guests: total, ...(children != null && { children }),
+    ...limits,
+    quietZone,
+    ...(amenities && {
+      amenities: amenities.filter(name => !/\bbeds?\b/i.test(name) || (!limits.separateBeds && !prior.separateBeds)),
+    }),
+    ...(maxPrice != null && { maxPrice }),
   });
   if (!parsed.success || (intent.nights !== null && (intent.nights < 1 || intent.nights > 365))) {
     return reply("Please check the dates and preferences. Use 1–8 guests and a stay of 1–365 nights.");
   }
-  response.context = parsed.data;
   const { checkIn, checkOut, guests } = parsed.data;
   if (checkIn && (checkIn < today || (checkOut && (checkOut <= checkIn || nightsBetween(checkIn, checkOut) > 365)))) {
-    response.context = { ...parsed.data, checkIn: undefined, checkOut: undefined };
     return reply("Please choose a check-in from today onward and a check-out 1–365 nights later.");
+  }
+  if (committed && (!checkIn || !checkOut || !guests)) return reply("Please confirm both check-in and check-out. Your current stay is unchanged.");
+  response.context = parsed.data;
+  if (totalBudget) {
+    const stay = [guests && guests + " guests", checkIn && checkOut && checkIn + " to " + checkOut].filter(Boolean).join(", ");
+    return reply((stay ? "For " + stay + ", " : "") + "I can’t apply a total-stay budget yet. What combined nightly limit in USD should I use for all rooms?");
   }
   const needs = [!checkIn && "check-in", !checkOut && "check-out", !guests && "number of guests"].filter(Boolean);
   const group = guests && guests > 4 ? "For " + guests + " guests, you need at least two rooms. " : "";
@@ -265,6 +315,11 @@ export async function planStay(raw: PlannerRequest, signal: AbortSignal, deps = 
         for (const item of response.results) item.differences.unshift("Different room from the one requested");
       }
     }
+  }
+  if (filters.exactOnly || filters.singleRoom || filters.separateBeds) {
+    response.results = response.results.filter(item => !item.differences.length);
+    if (filters.separateBeds) return reply("No confirmed matches. The hotel has no verified counts for separate beds. I won’t assume sharing is acceptable.");
+    if (!response.results.length) return reply("No rooms meet all of your requirements. Would you like to change a requirement?");
   }
   if (!response.results.length) return reply(missing + group + bedding + "No rooms are available with confirmed sleeping arrangements for this stay. Try other dates or a different guest count.");
   return reply(missing + group + bedding + (response.results[0].differences.length

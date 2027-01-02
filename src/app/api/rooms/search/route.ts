@@ -13,6 +13,9 @@ const searchSchema = z.object({
   children: z.coerce.number().int().min(0).max(MAX_GUESTS - 1).optional(),
   maxPrice: z.coerce.number().int().min(0).max(100000).optional(),
   roomId: z.uuid().optional(),
+  exactOnly: z.literal("true").transform(() => true).optional(),
+  singleRoom: z.literal("true").transform(() => true).optional(),
+  separateBeds: z.literal("true").transform(() => true).optional(),
   quietZone: z.enum(["true", "false"]).optional(),
 });
 
