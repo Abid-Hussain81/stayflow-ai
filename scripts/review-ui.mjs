@@ -242,13 +242,29 @@ assert.ok(
       await p.getByRole("button", { name: "Next photo" }).click();
       await p.getByText("2 / 3", { exact: false }).waitFor();
       await p.getByRole("button", { name: "Previous photo" }).click();
-      await p.locator(".stay-panel select").first().selectOption("3");
+      const countButton = (name) => p.getByRole("button", { name, exact: true });
+      const party = async (adults, children) => {
+        assert.deepEqual(await p.locator(".party-row output").allTextContents(), [String(adults), String(children)]);
+        const url = new URL(p.url()).searchParams;
+        assert.equal(Number(url.get("guests")), adults + children);
+        assert.equal(Number(url.get("children")), children);
+      };
+      assert.ok(await countButton("Decrease children").isDisabled());
+      await countButton("Increase adults").click();
+      await party(3, 0);
       await p.locator(".stay-quote").filter({ hasText: "740.00" }).waitFor();
-      await p.locator(".stay-panel select").first().selectOption("5");
-      await p.getByText(/No verified match for this room/).waitFor();
-      assert.equal(await p.getByText("Review this stay").count(), 0);
-      await p.locator(".stay-panel select").first().selectOption("3");
-      await p.locator(".stay-panel select").last().selectOption("1");
+      await countButton("Increase children").click();
+      await party(3, 1);
+      assert.ok(await countButton("Increase adults").isDisabled());
+      assert.ok(await countButton("Increase children").isDisabled());
+      await countButton("Decrease adults").click();
+      await party(2, 1);
+      await countButton("Decrease adults").click();
+      await party(1, 1);
+      assert.ok(await countButton("Decrease adults").isDisabled());
+      assert.ok(await countButton("Increase children").isDisabled());
+      await countButton("Increase adults").click();
+      await party(2, 1);
       await p.getByText("Review this stay").click();
       await p.waitForURL(/roomId=/);
       const selected = new URL(p.url()).searchParams;
@@ -269,6 +285,18 @@ assert.ok(
       await availableDays.first().click();
       await p.getByRole("button", { name: "Apply dates" }).click();
       await p.locator(".stay-quote").filter({hasText:"370.00"}).waitFor();
+      const overCapacity = new URL(p.url());
+      overCapacity.searchParams.set("guests", "5");
+      overCapacity.searchParams.set("children", "4");
+      await p.goto(overCapacity.href);
+      await p.locator(".party-warning").waitFor();
+      await party(1, 4);
+      assert.equal(await p.getByText("Review this stay").count(), 0);
+      for (const n of [3, 2, 1]) {
+        await countButton("Decrease children").click();
+        await party(1, n);
+      }
+      await p.locator(".stay-quote").filter({hasText:"185.00"}).waitFor();
       await p.goto(origin);
       await suites.first().waitFor();
       await p.evaluate(() => window.scrollTo(0, 0));

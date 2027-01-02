@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { roomGallery } from "@/data/rooms";
 import { formatCurrency } from "@/lib/format";
-import { sleepingCapacity } from "@/lib/occupancy";
+import { sleepingCapacity, validatePartyAllocation } from "@/lib/occupancy";
 import { readSearch, searchQuery } from "@/lib/search";
 import { nightsBetween } from "@/lib/dates";
 import { MAX_GUESTS, roomAvailabilitySchema, type BookingHoldResultDTO, type RoomAvailabilityDTO } from "@/types/hotel";
@@ -97,6 +97,26 @@ function Quote({ query, id }: { query: string; id: string }) {
   </>;
 }
 
+function GuestCounter({ label, value, min, canAdd, onChange }: {
+  label: "Adults" | "Children";
+  value: number;
+  min: number;
+  canAdd: boolean;
+  onChange: (count: number) => void;
+}) {
+  const name = label.toLowerCase();
+  return (
+    <div className="party-row" role="group" aria-label={label}>
+      <strong>{label}</strong>
+      <button type="button" aria-label={"Decrease " + name} disabled={value <= min}
+        onClick={() => onChange(value - 1)}>−</button>
+      <output aria-label={label}>{value}</output>
+      <button type="button" aria-label={"Increase " + name} disabled={!canAdd}
+        onClick={() => onChange(value + 1)}>+</button>
+    </div>
+  );
+}
+
 export function RoomDetails({ room }: { room: Room }) {
   const params = useSearchParams();
   const [stay, setStay] = useState(() => readSearch(new URLSearchParams(params.toString())));
@@ -105,6 +125,18 @@ export function RoomDetails({ room }: { room: Room }) {
   const all = "/rooms?" + query;
   query.set("roomId", room.id);
   const children = stay.children ?? 0;
+  const adults = stay.guests - children;
+  const validParty = Number.isInteger(stay.guests) && stay.guests >= 1 && stay.guests <= MAX_GUESTS &&
+    Number.isInteger(children) && children >= 0 && adults >= 1;
+  const units = stay.singleRoom ? 1 : room.totalUnits;
+  const limit = Math.min(MAX_GUESTS, units * (capacity ?? 0));
+  const roomsNeeded = validatePartyAllocation(room, stay.guests, children);
+  const atLimit = stay.guests >= limit;
+  const canAddChild = !atLimit && !!validatePartyAllocation(room, stay.guests + 1, children + 1);
+  const problem = !capacity ? "Sleeping capacity is unverified for this room."
+    : stay.guests > limit ? "This stay fits at most " + limit + " guests across " + units + (units === 1 ? " room." : " rooms.") + " Reduce the party or view all rooms."
+    : !roomsNeeded ? "Each room needs an adult. Reduce the number of children or change your party."
+    : "";
   const restrictions = [
     stay.quietZone && "Quiet Zone",
     stay.maxPrice != null && "Up to $" + stay.maxPrice + "/night",
@@ -129,21 +161,30 @@ export function RoomDetails({ room }: { room: Room }) {
           <h2>From <strong>{formatCurrency(room.nightlyRateCents)}</strong> per room / night</h2>
           <div className="bar">
             <StayDates checkIn={stay.checkIn} checkOut={stay.checkOut} onChange={dates => update({ ...stay, ...dates })} />
-            <label className="guest-field">Total guests
-              <select value={stay.guests} onChange={e => update({ ...stay, guests: Number(e.target.value) })}>
-                {Array.from({length: MAX_GUESTS}, (_, i) => i + 1).map(n =>
-                  <option key={n} disabled={n <= children} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <label className="guest-field">Children included
-              <select value={children} onChange={e => update({ ...stay, children: Number(e.target.value) })}>
-                {Array.from({length: MAX_GUESTS}, (_, i) => i).filter(n => n < stay.guests).map(n =>
-                  <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
           </div>
+          {validParty ? (
+            <div className="stay-party">
+              <div className="party-summary" aria-live="polite">
+                <span><HotelIcon name="guests" size={18} /> {stay.guests} {stay.guests === 1 ? "guest" : "guests"}</span>
+                {roomsNeeded && !problem ? <span>{roomsNeeded} {roomsNeeded === 1 ? "room" : "rooms"}</span> : null}
+              </div>
+              <GuestCounter label="Adults" min={1} value={adults} canAdd={!atLimit}
+                onChange={count => update({ ...stay, guests: count + children })} />
+              <GuestCounter label="Children" min={0} value={children} canAdd={canAddChild}
+                onChange={count => update({ ...stay, guests: adults + count, children: count })} />
+              <p className={problem ? "party-warning" : ""} role="status">
+                {problem || (atLimit ? "Maximum of " + limit + " guests for this room type."
+                  : !canAddChild ? "Add an adult before adding another child. Each room needs an adult."
+                  : "At least one adult per room. Children count toward capacity.")}
+              </p>
+            </div>
+          ) : (
+            <div role="alert">Please choose a valid party.
+              <button className="text-link" onClick={() => update({ ...stay, guests: 1, children: 0 })}>Reset to one adult</button>
+            </div>
+          )}
           {!!restrictions.length && <p>{restrictions.join(" · ")}</p>}
-          <Quote key={query.toString()} query={query.toString()} id={room.id} />
+          {validParty && !problem && <Quote key={query.toString()} query={query.toString()} id={room.id} />}
           <Link className="text-link" href={all}>View all rooms for these dates</Link>
         </section>
         <section className="room-facts">
