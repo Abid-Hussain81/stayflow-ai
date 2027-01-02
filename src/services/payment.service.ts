@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { getDatabase } from "@/db";
 import { bookings, roomTypes } from "@/db/schema";
 import { checkoutOrigin, stripeClient } from "@/lib/stripe";
 
@@ -13,7 +13,7 @@ export async function startCheckout(
   holdId: string, ownerHash: string, specialRequests: string | undefined,
   stripe = stripeClient(), origin = checkoutOrigin(),
 ) {
-  return db.transaction(async tx => {
+  return getDatabase().transaction(async tx => {
     // Lock the room type as well as the hold. Another reservation must not
     // acquire the last unit while the original hold rolls over to Stripe.
     const [record] = await tx.select({ hold: bookings, name: roomTypes.name })
@@ -67,7 +67,7 @@ export async function settlePayment(session: PaymentSession, stripe = stripeClie
   if (!holdId || session.metadata?.app !== "stayflow" || session.livemode ||
       session.client_reference_id !== holdId || session.mode !== "payment") return "ignored";
 
-  const state = await db.transaction(async tx => {
+  const state = await getDatabase().transaction(async tx => {
     const [hold] = await tx.select().from(bookings)
       .where(and(eq(bookings.id, holdId), eq(bookings.stripeSessionId, session.id)))
       .for("update");
@@ -100,7 +100,7 @@ export async function settlePayment(session: PaymentSession, stripe = stripeClie
 }
 
 export async function paymentStatus(holdId: string, ownerHash: string) {
-  const [record] = await db.select({
+  const [record] = await getDatabase().select({
     status: bookings.status, session: bookings.stripeSessionId,
     bookingId: bookings.id, roomCount: bookings.roomCount, roomName: roomTypes.name, guestName: bookings.guestName,
     checkIn: bookings.checkIn, checkOut: bookings.checkOut,
@@ -114,7 +114,7 @@ export async function paymentStatus(holdId: string, ownerHash: string) {
 }
 
 export async function releaseCheckouts(ownerHash: string) {
-  const holds = await db.select({ sessionId: bookings.stripeSessionId }).from(bookings)
+  const holds = await getDatabase().select({ sessionId: bookings.stripeSessionId }).from(bookings)
     .where(and(eq(bookings.ownerHash, ownerHash), eq(bookings.status, "HOLD"),
       isNotNull(bookings.stripeSessionId), gt(bookings.expiresAt, sql`now()`)));
   for (const hold of holds) {

@@ -6,7 +6,7 @@ import http from "node:http";
 import assert from "node:assert/strict";
 assert.ok(
   ["localhost", "127.0.0.1"].includes(
-    new URL(process.env.DATABASE_URL).hostname,
+    new URL(process.env.VERCEL_ENV === "preview" ? process.env.PREVIEW_DATABASE_URL : process.env.DATABASE_URL).hostname,
   ),
 );
 (async () => {

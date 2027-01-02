@@ -1,7 +1,7 @@
 import { embed, embedMany, gateway } from "ai";
 import { cosineDistance, inArray, sql } from "drizzle-orm";
 import { policies } from "@/data/policies";
-import { db } from "@/db";
+import { getDatabase } from "@/db";
 import { hotelPolicies } from "@/db/schema";
 
 const model = "openai/text-embedding-3-small";
@@ -21,13 +21,13 @@ function keywordMatches(query: string) {
 }
 
 export async function indexPolicies() {
-  const [schema] = await db.execute(sql`select to_regclass('hotel_policies') as policies, to_regtype('vector') as vector`);
+  const [schema] = await getDatabase().execute(sql`select to_regclass('hotel_policies') as policies, to_regtype('vector') as vector`);
   if (!schema?.policies || !schema.vector) throw new Error("Enable pgvector and apply the hotel_policies schema first.");
   const { embeddings } = await embedMany({
     model: gateway.embeddingModel(model), dimensions,
     values: policies.map(p => p.title + ": " + p.content),
   });
-  await db.transaction(async tx => {
+  await getDatabase().transaction(async tx => {
     for (const [index, { title, category, content }] of policies.entries()) {
       const embedding = embeddings[index];
       if (embedding?.length !== dimensions) throw new Error("Unexpected embedding dimension");
@@ -43,7 +43,7 @@ async function semanticMatches(query: string) {
     maxRetries: 0, abortSignal: AbortSignal.timeout(3500),
   });
   const distance = cosineDistance(hotelPolicies.embedding, embedding);
-  const rows = await db.select({ title: hotelPolicies.title, content: hotelPolicies.content, distance })
+  const rows = await getDatabase().select({ title: hotelPolicies.title, content: hotelPolicies.content, distance })
     .from(hotelPolicies).where(inArray(hotelPolicies.title, policies.map(p => p.title)))
     .orderBy(distance).limit(2);
   // Exclude old policy versions until their embeddings have been refreshed.

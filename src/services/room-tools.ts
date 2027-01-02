@@ -1,6 +1,6 @@
 import { sleepingCapacity } from "@/lib/occupancy";
 import { z } from "zod";
-import { db } from "@/db";
+import { getDatabase } from "@/db";
 import { roomTypes } from "@/db/schema";
 import { preferences } from "@/types/planner";
 import { roomAvailabilitySchema } from "@/types/hotel";
@@ -18,7 +18,7 @@ const detailsInput = z.object({ name: z.string().trim().min(1).max(100).optional
 
 export async function getRoomDetails(input: z.input<typeof detailsInput>) {
   const { name } = detailsInput.parse(input);
-  const rows = await db.select({
+  const rows = await getDatabase().select({
     slug: roomTypes.slug, name: roomTypes.name, description: roomTypes.description, amenities: roomTypes.amenities,
     isQuietZone: roomTypes.isQuietZone, maxGuests: roomTypes.maxGuests,
   }).from(roomTypes).limit(32);

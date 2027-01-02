@@ -1,3 +1,5 @@
+import { databaseVariable } from "./database-config";
+
 // Drizzle wraps the driver error. Never log the exception, SQL, URL or prompt.
 const reasons = new Map([
   ["28P01", "database password rejected"], ["28000", "database authorization failed"],
@@ -13,7 +15,7 @@ const reasons = new Map([
 ]);
 
 export function logSearchFailure(step: "catalog" | "availability" | "planner", error: unknown) {
-  const url = URL.parse(process.env.DATABASE_URL ?? "");
+  const url = URL.parse(process.env[databaseVariable()] ?? "");
   const pooler = url?.hostname.endsWith(".pooler.supabase.com");
   const target = !url ? "missing or invalid URL" : pooler
     ? url.port === "6543" ? "transaction pooler" : url.port === "5432" ? "session pooler" : "unexpected pooler port"

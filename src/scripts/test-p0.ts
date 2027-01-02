@@ -1,5 +1,6 @@
 // Read-only integration against a freshly seeded, isolated PostgreSQL demo.
 // No API credentials, remote DB, provider calls or reservation writes.
+import { databaseUrl } from "@/lib/database-config";
 import assert from "node:assert/strict";
 import { dateFromToday } from "@/lib/dates";
 import { searchQuery, readSearch } from "@/lib/search";
@@ -7,7 +8,7 @@ import { validatePartyAllocation } from "@/lib/occupancy";
 import type { Intent, Plan } from "@/types/planner";
 
 async function main() {
-  const target = new URL(process.env.DATABASE_URL ?? "");
+  const target = databaseUrl();
   assert.ok(["localhost", "127.0.0.1"].includes(target.hostname));
   process.env.POLICY_VECTOR_SEARCH = "false";
   const { planStay, services } = await import("@/services/planner.service");

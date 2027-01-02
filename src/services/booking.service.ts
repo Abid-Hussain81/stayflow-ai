@@ -3,7 +3,7 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 import { dateFromToday, nightsBetween } from "@/lib/dates";
 import { MAX_GUESTS } from "@/types/hotel";
-import { db } from "@/db";
+import { getDatabase } from "@/db";
 import { bookings, roomTypes } from "@/db/schema";
 
 export const ROOM_HOLD_DURATION_MINUTES = 30;
@@ -121,7 +121,7 @@ export async function checkRoomAvailability(params: AvailabilityParams) {
     conditions.push(eq(roomTypes.isQuietZone, true));
   }
 
-  const rows = await db
+  const rows = await getDatabase()
     .select({
       id: roomTypes.id,
       slug: roomTypes.slug,
@@ -165,7 +165,7 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
     throw new Error("INVALID_GUEST_DETAILS");
   }
 
-  return db.transaction(async (tx) => {
+  return getDatabase().transaction(async (tx) => {
     const [room] = await tx
       .select()
       .from(roomTypes)
@@ -225,7 +225,7 @@ export async function createRoomHold(input: RoomHoldInput, ownerHash: string) {
 }
 
 export async function getRoomHold(holdId: string, ownerHash: string) {
-  const [result] = await db
+  const [result] = await getDatabase()
     .select({
       hold: bookings,
       room: roomTypes,
@@ -254,7 +254,7 @@ export async function getRoomHold(holdId: string, ownerHash: string) {
 }
 
 export async function resetActiveHolds(ownerHash: string) {
-  return db
+  return getDatabase()
     .update(bookings)
     .set({ status: "CANCELLED" })
     .where(and(
